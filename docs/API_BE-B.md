@@ -1,154 +1,142 @@
-# BE-B 구현 명세: 기기 등록 · 푸시 · 위치 판정
+# BE-B 구현 명세 v2: 외부 설정 · 푸시 · 위치 판정 · 대피 경로
 
-> 정본은 `API_SPEC.md`. 이 문서는 BE-B가 구현할 범위만 모은 것이다.
-> 담당 파일: `server/src/modules/push/**`, `server/src/modules/judge/**`, `server/src/app/api/devices/route.ts`, `server/src/app/api/judge/route.ts`
-> 시작 조건: A-0 골격이 main에 있음 (그 전에는 B-1 외부 계정 작업).
-
----
+> 정본은 `API_SPEC.md`. 판정·위험도·푸시 규칙은 API_SPEC §6, 경로 규칙은 API_SPEC §7.
+> 담당 파일: `server/src/modules/{push,judge,route}/**`, `server/src/app/api/{devices,judge,routes}/route.ts`
 
 ## 1. 구현 목록
-
-| # | 대상 | 종류 | 작업 패키지 |
-|---|---|---|---|
-| 1 | Firebase 프로젝트, 앱 등록, 서비스 계정, APNs 키 연결 / Kakao 앱·키 | 외부 설정 | B-1 |
-| 2 | `POST /api/devices` | REST | B-2 |
-| 3 | `sendAlertPush()` (FCM 발송) | 내부 모듈 | B-2 |
-| 4 | `POST /api/judge` | REST | B-3 |
-| 5 | 판정 규칙 테스트 (실험 E1b) | 테스트 | B-3 |
-
----
+| 대상 | 작업 |
+|---|---|
+| Firebase·Kakao 설정, 길찾기 API 2종 확인 | B-1 |
+| `POST /api/devices`, `sendAlertPush()` | B-2 |
+| `POST /api/judge`, 위험도, `shouldPush`, 실험 E1b | B-3 |
+| `POST /api/routes`, 실험 E3(P1) | B-4 |
 
 ## 2. B-1 외부 설정 (H0 ~ H1)
 
-### 2-1. Firebase (무료 Spark 요금제, 결제수단 불필요)
-1. Firebase 콘솔에서 프로젝트 `sowhere` 생성 (Google Analytics 꺼도 됨)
-2. 팀원(FE) 계정을 프로젝트 멤버로 추가
-3. Android 앱 등록: 패키지명 = FE가 공지한 applicationId (기본값 `kr.sos.sowhere`) → `google-services.json` 을 FE에게 메신저로 전달 (저장소 커밋 금지)
-4. iOS 앱 등록: 번들 ID = FE 공지값 → `GoogleService-Info.plist` 를 FE에게 전달
-5. 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성 → `server/secrets/firebase-service-account.json` 저장 (커밋 금지)
-6. iOS 푸시: FE가 Apple Developer에서 만든 APNs 인증키(.p8), Key ID, Team ID를 받아 Firebase 프로젝트 설정 → 클라우드 메시징 → Apple 앱 구성에 업로드 (FE가 직접 업로드해도 됨)
+**Firebase**: 프로젝트 `sowhere` 생성 → FE 초대 → Android 앱 등록(FE가 공지한 applicationId) → 서비스 계정 키를 `server/secrets/firebase-service-account.json` 에 저장. iOS 앱과 APNs 키는 P1.
 
-### 2-2. Kakao Developers
-1. 애플리케이션 생성 (`그래서 어디로`)
-2. REST API 키 → `server/.env.local` 의 `KAKAO_REST_API_KEY`, BE-A에게도 공유(경로 작성용)
-3. FE가 지도 패키지 결정 후 알려 주는 플랫폼 정보 등록: Android 패키지명·키 해시, iOS 번들 ID, (JS SDK 기반 패키지면) 웹 도메인
-4. 네이티브 앱 키 / JavaScript 키를 FE에게 전달
-5. 카카오맵·로컬 API 사용 설정이 필요하면 콘솔에서 활성화
+**Kakao**: 앱 생성 → REST API 키를 `server/.env.local` 에 저장 → 카카오맵·로컬 사용 설정 → FE에 앱 키 전달.
 
-### 2-3. 완료 기준
-- [ ] `curl -H "Authorization: KakaoAK $KAKAO_REST_API_KEY" "https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=128.8&y=36.7"` 정상 응답
-- [ ] 서비스 계정 JSON으로 `firebase-admin` 초기화 성공 (아래 테스트 스크립트)
-- [ ] FE에게 Firebase 설정 파일 2개, Kakao 앱 키 전달
-
----
-
-## 3. `POST /api/devices` (B-2)
-
-- 요청: `DeviceRegisterRequest` / 응답: `DeviceRegisterResponse`
-- 검증: `token` 비어 있지 않은 문자열, `platform` ∈ {`android`, `ios`} → 아니면 400
-- 저장: `globalThis.__sowhere_push.devices: Map<token, { platform, deviceName, registeredAt }>` (같은 토큰은 덮어씀)
-- 응답: `{ ok: true, devices: map.size }`
-
----
-
-## 4. `sendAlertPush(alert, scenarioId, version)` (B-2)
-
-```ts
-import admin from "firebase-admin";
-import fs from "node:fs";
-import path from "node:path";
-
-// 최초 1회 초기화 (globalThis.__sowhere_push.app 에 보관)
-const sa = JSON.parse(fs.readFileSync(path.resolve(process.env.FIREBASE_SERVICE_ACCOUNT_PATH!), "utf-8"));
-admin.initializeApp({ credential: admin.credential.cert(sa) });
-
-const body = alert.text.replace(/^\[시연\]\s*/, "");
-const message: admin.messaging.MulticastMessage = {
-  tokens,                                   // 등록된 전체 토큰 (500개 단위로 나눔)
-  notification: {
-    title: `[시연][${alert.officialLevel}] ${alert.sender}`,
-    body: body.length > 100 ? body.slice(0, 100) + "…" : body,
-  },
-  data: { type: "ALERT", scenarioId, alertId: alert.id, version: String(version) },
-  android: { priority: "high", notification: { channelId: "emergency_alerts", sound: "default" } },
-  apns: {
-    headers: { "apns-priority": "10" },
-    payload: { aps: { sound: "default", "interruption-level": "time-sensitive" } },
-  },
-};
-const res = await admin.messaging().sendEachForMulticast(message);
-```
-- 실패 응답 중 오류 코드가 `messaging/registration-token-not-registered`, `messaging/invalid-registration-token` 인 토큰은 Map에서 삭제
-- 반환: `{ sent: res.successCount, failed: res.failureCount }`
-- 등록 토큰 0개면 FCM 호출 없이 `{ sent: 0, failed: 0 }`
-- 서비스 계정 파일이 없거나 초기화 실패 시 예외를 던지지 말고 콘솔 오류 + `{ sent: 0, failed: tokens.length }`
-- 로그: `[push] W4 sent=3 failed=0`
-
-### 4-1. 단독 테스트 스크립트
-`server/src/modules/push/test-send.ts` — 인자로 받은 토큰 1개에 테스트 알림 발송
+**키 확인 3종** (같은 REST API 키를 쓴다)
 ```bash
-npx tsx src/modules/push/test-send.ts <FCM_TOKEN>
+A="Authorization: KakaoAK $KAKAO_REST_API_KEY"
+# 1) 행정구역
+curl -s -H "$A" "https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=128.83&y=36.70"
+# 2) 자동차 길찾기: 권한 오류가 나면 카카오모빌리티 사용 권한이 필요한지 확인
+curl -s -H "$A" "https://apis-navi.kakaomobility.com/v1/directions?origin=128.83,36.70&destination=128.72,36.56&alternatives=true" | jq '.routes | length, .[0].summary.distance, .[0].summary.duration'
+# 3) 도보 경로
+curl -s -H "$A" "https://dapi.kakao.com/v2/routing/walk?start_x=128.83&start_y=36.70&end_x=128.84&end_y=36.71" | jq '.status, .route.properties'
 ```
+위 좌표는 도산면·안동 시내 근처의 대략값이다. 2번이나 3번이 안 되면 바로 전원에게 알린다. 그 이동수단은 저장 경로로만 시연한다.
 
----
+## 3. B-2 기기 등록·푸시
 
-## 5. `POST /api/judge` (B-3)
+### 3-1. `POST /api/devices` (`registerDevice`)
+- 저장: `globalThis.__sowhere_push.devices: Map<token, { platform, deviceName, lang, riskThreshold, region, registeredAt }>`
+- 위치가 오면 `resolveRegion()` 결과만 저장하고 좌표는 버린다. 위치가 없으면 모두 null.
 
-### 5-1. 처리
+### 3-2. `sendAlertPush(alert, state)`
 ```
-1. 입력 검사: usePreset 이 있으면 현재 Preset 목록에 존재해야 함
-              없으면 lat, lng 모두 유한한 숫자 → 아니면 400
-2. state = getState()  (scenario 모듈)
-3. presets = state.presets 가 비어 있으면 시나리오 JSON의 공통 Preset (getScenarios()[0].presets)
-4. 행정구역 확인 (API_SPEC §6-1)
-5. 각 AlertView 배지 판정 (API_SPEC §6-2, §6-3)
-6. reason 생성 (API_SPEC §6-4), routePresetId 결정
-7. 정렬 → primaryAlertId → JudgeResponse
+기기마다:
+  region = 저장값 (sigungu 가 null 이면 source "NONE", 아니면 "KAKAO")
+  card   = judgeRegion(region, null, state).cards 에서 alert.id 인 카드
+  shouldPush(alert, card, 대표 지시, region, riskThreshold) 가 false → skipped += 1
+  true → 기기 언어로 메시지 생성 (API_SPEC §5)
+500개씩 messaging().sendEach(messages)
+무효 토큰 삭제 → { sent, failed, skipped }
 ```
+- `firebase-admin` 은 최초 1회만 초기화해 `globalThis.__sowhere_push.app` 에 둔다.
+- 초기화 실패·키 없음이면 예외를 던지지 않고 콘솔 오류 + `failed = 보낼 기기 수`.
+- 테스트용 가짜 토큰은 계속 실패로 잡힐 수 있으니 시연 전에 서버를 다시 시작해 지운다.
+- 단독 테스트: `npx tsx src/modules/push/test-send.ts <FCM_TOKEN>`
 
-### 5-2. 파일 구성
+## 4. B-3 위치 판정·위험도
+
 | 파일 | 내용 |
 |---|---|
-| `modules/judge/index.ts` | `judge()` export |
-| `modules/judge/kakao.ts` | `coordToRegion(lat, lng): Promise<Region | null>` (타임아웃 3초, `AbortController`) |
-| `modules/judge/rules.ts` | 순수 함수: `verdictOf`, `badgeOf`, `reasonOf`, `sortCards`, `nearestPreset` (외부 호출 없음) |
-| `modules/judge/rules.test.ts` | 7-6 예상 배지 표 테스트 |
+| `judge/index.ts` | API_SPEC §10의 export |
+| `judge/kakao.ts` | `coordToRegion(lat, lng)`, 타임아웃 2.5초 |
+| `judge/rules.ts` | 순수 함수: `verdictOf`, `badgeOf`, `riskOf`, `reasonOf`, `sortCards`, `shouldPush` |
+| `judge/names.ts` | 영어 지명 표 |
+| `judge/rules.test.ts` | 실험 E1b |
 
-### 5-3. Kakao 응답 변환
+Kakao 변환:
 ```ts
 const doc = json.documents.find((d: any) => d.region_type === "B");
-return doc ? {
-  sigungu: doc.region_2depth_name,
-  eupmyeon: doc.region_3depth_name || null,
-  ri: doc.region_4depth_name || null,
-} : null;
+return doc ? { sigungu: doc.region_2depth_name || null, eupmyeon: doc.region_3depth_name || null, ri: doc.region_4depth_name || null } : null;
 ```
-요청 주소: `https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${lng}&y=${lat}` (x=경도)
 
-### 5-4. Preset 행정구역 실측 (H3까지)
-BE-A가 좌표를 확정하면 `venue`, `seowon` 좌표로 `coordToRegion` 을 호출해 결과를 사람 개발자와 BE-A에게 공유한다.
-- 예상: venue = 안동시/도산면/동부리, seowon = 안동시/도산면/토계리
-- 다르면 시나리오 대상 리 수정이 필요하므로 사람에게 묻는다 (위험도 9)
+**테스트 (E1b)**: 시나리오 JSON을 단계대로 적용한 상태를 만들어 비교한다.
+- PROJECT_PLAN §7-6 배지 표 (5단계 × 2위치), 위험도·푸시 표 (5문자 × 2위치 × "높음만")
+- 경계: `riNumbered`, `region.ri = null`, `region.eupmyeon = null`, 위치 없음(알림을 보내야 함), 안동시 밖 기기(보내지 않음)
+- W5 후 seowon의 W3 이유 문구가 W4가 아니라 **W5 문자**를 가리키는지
+- 실행: `node --import tsx --test src/modules/judge/rules.test.ts`
 
-### 5-5. 판정 테스트 (실험 E1b)
-- `rules.test.ts` 에서 시나리오 JSON을 직접 읽어 단계를 순서대로 적용한 상태를 만들고, `usePreset` = `venue`·`seowon` 각각의 배지를 PROJECT_PLAN §7-6 표와 비교
-- 추가 사례: `riNumbered = true` 대상(MAYBE→CHECK), `region.ri = null`(UNKNOWN→CHECK), `source = NONE`
-- 실행: `node --import tsx --test src/modules/judge/rules.test.ts` (Node 내장 테스트 러너 + tsx)
-- 결과(통과 건수/전체)를 실험 E1b 결과로 BE-C·FE에게 공유 (포스터용)
+**Preset 실측 (H2)**: BE-A 좌표를 기다리지 않고 Kakao 주소 검색으로 얻은 좌표로 먼저 확인한다. 동부리·토계리가 아니면 사람에게 알린다 (위험도 9).
 
----
+## 5. B-4 대피 경로 엔진
+
+### 5-1. 파일
+| 파일 | 내용 |
+|---|---|
+| `route/index.ts` | `findRoute()` 전체 흐름 |
+| `route/kakao-car.ts`, `route/kakao-walk.ts` | 호출과 공통 형식 변환 (`[lng,lat]` → `[lat,lng]`) |
+| `route/safety.ts` | 순수 함수: 선분-위험 구역 거리, 통제 구간 겹침, 출발지 예외 |
+| `route/cost.ts` | 순수 함수: 정체 지연, 피난처 여유, 규칙 점수 |
+| `route/destination.ts` | 공식 집결지, 대안 후보 |
+| `route/joints.ts` (P1) | 갈아탈 지점 계산 |
+| `route/route.test.ts` | 단위·시나리오 테스트 |
+
+### 5-2. 처리 순서
+```
+1. 입력 검사. 시작 전이면 409
+2. resolveRegion → judgeRegion → official 결정
+3. official 이 있고 정원이 남아 있으면: 후보 생성 → 안전 검사 → 통과분이 있으면 6번
+4. 알림 코드 기록 (NO_OFFICIAL / OFFICIAL_FULL / WALK_TOO_FAR / OFFICIAL_UNREACHABLE)
+5. 대안 피난처 최대 2곳 후보 생성 → 안전 검사. 통과분이 없으면 NO_SAFE_ROUTE 반환
+6. 정체 지연·위험 거리·피난처 여유 계산, 규칙 결과 확보
+7. 후보 2개 이상이면 chooseRoute() → 검증 → (P1) RECOMBINE 처리
+8. RouteResponse 생성. 이유에 쓰는 숫자는 서버 값 사용
+```
+- `judgeRegion` 은 1건의 판정 결과를 재사용한다. 같은 요청에서 Kakao 행정구역을 두 번 부르지 않는다.
+- 전체 12초 제한. 규칙 결과를 먼저 확보하고 AI는 남은 시간 안에서만 기다린다.
+
+### 5-3. 거리 계산
+출발지 근처에서 위경도를 미터 평면으로 바꿔 계산한다. `x = (lng − lng0) × 111320 × cos(lat0)`, `y = (lat − lat0) × 110540`. 안동시 크기에서는 충분히 정확하다.
+- 위험 구역: 각 **선분**과 중심의 최단 거리 < `radiusM + bufferM` 이면 침범
+- 통제 구간: 경로를 10m 간격으로 나눠 통제선과 30m 이내인 연속 길이를 잰다. 50m 이상이면 제외 (단순 교차는 허용)
+
+### 5-4. 재조합 (P1)
+- 지점: 목적지가 같은 두 후보를 50m 간격으로 나눠, 100m 이상 떨어졌다가 50m 이내로 다시 만나는 곳. 출발지·목적지 300m 이내는 제외. 최대 5개.
+- 경유지 = 앞 구간 중간점, 갈아탈 지점, 뒤 구간 중간점. 자동차는 `waypoints`(`|` 구분), 도보는 `via_x`·`via_y`(쉼표 구분).
+- 결과가 안전 검사를 통과하고 기존 최선보다 빠를 때만 사용한다. 되돌아가는 길이 생기면 보통 더 느려서 걸러진다.
+
+### 5-5. 테스트
+- 선분이 위험 구역을 가로지르지만 꼭짓점은 모두 밖인 경로 → 제외
+- 출발지가 위험 구역 안 → 벗어나는 경로 허용, 다시 들어가면 제외
+- 통제 구간과 수직 교차 → 허용, 나란히 50m 이상 → 제외
+- 공식 집결지 정원 100% → `OFFICIAL_FULL` + 대안. 수용 인원 null → 정원 판단 안 함
+- AI가 없는 ID 반환, 시간 초과, 한도 초과 → `RULE` 결과
+- 길찾기 API 실패 → 저장 경로. 저장 경로도 위험하면 `NO_SAFE_ROUTE`
+- PROJECT_PLAN §7-4 예상 경로 표
+
+### 5-6. 실험 E3 (P1)
+안동 안 출발지 10곳을 먼저 정하고(결과를 보고 고르지 않는다), 시내 피난처 1곳까지 자동차 후보를 받는다. `analysis/data/firms_andong_20250322-0331.csv` 의 2025-03-25(한국시간) 감지 지점 1km 안을 지나는지 ① 첫 추천 경로 ② 안전 검사 후 경로로 비교한다. 안전한 후보가 없던 횟수도 함께 적는다.
 
 ## 6. 테스트 명령
 ```bash
-curl -s -X POST localhost:3000/api/devices -H 'content-type: application/json' -d '{"token":"test-token","platform":"android"}'
-curl -s -X POST localhost:3000/api/judge -H 'content-type: application/json' -d '{"usePreset":"venue"}' | jq
-curl -s -X POST localhost:3000/api/judge -H 'content-type: application/json' -d '{"lat":36.7,"lng":128.8}' | jq '.region'
-curl -s -X POST localhost:3000/api/judge -H 'content-type: application/json' -d '{}' -o /dev/null -w '%{http_code}\n'   # 400
+B=localhost:3000/api; J='content-type: application/json'
+curl -s -X POST $B/devices -H "$J" -d '{"token":"test","platform":"android","lang":"ko","riskThreshold":"HIGH","usePreset":"venue"}'
+curl -s -X POST $B/judge -H "$J" -d '{"usePreset":"venue"}' | jq '.cards[] | {alertId, badge, riskLevel}'
+curl -s -X POST $B/judge -H "$J" -d '{}' -o /dev/null -w '%{http_code}\n'   # 400
+curl -s -X POST $B/routes -H "$J" -d '{"usePreset":"venue","mode":"CAR"}' | jq '{status, isAlternative, destination: .destination.name, decidedBy, reason, notices}'
 ```
 
 ## 7. 완료 기준
-- [ ] Android·iOS 실기기 각 1대에서 테스트 스크립트 푸시 수신
-- [ ] 제어 페이지 START 시 등록 기기 전체 수신, 제어 페이지에 sent/failed 표시
-- [ ] `rules.test.ts` 가 §7-6 표 전체 통과
-- [ ] Kakao 키를 빈 값으로 바꿔도 `usePreset` 또는 Preset 근처 좌표 요청이 200 (`source = PRESET`)
-- [ ] 응답 시간: `usePreset` 50ms 이내, 좌표 요청 3초 이내
+- [ ] 길찾기 API 2종의 사용 가능 여부를 H1까지 공유
+- [ ] Android 실기기 푸시 수신, 영어 기기는 영어로 수신
+- [ ] "높음만" 기기가 W1은 받지 않고 W5 해제는 받음
+- [ ] 배지·위험도·푸시 표 전체 통과
+- [ ] 예상 경로 표 통과, 위험 구역을 지나는 경로가 한 번도 반환되지 않음
+- [ ] 대안 안내 때 `isAlternative`·`official`·`notices` 가 모두 채워짐
+- [ ] Kakao·Cerebras 키를 비워도 시연 위치 2곳에서 오류 없이 응답
