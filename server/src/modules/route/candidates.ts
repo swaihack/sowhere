@@ -1,9 +1,10 @@
 // 후보 경로 생성. 안동 외곽은 대안 경로를 요청해도 1개만 오는 일이 많아(2026-12-12 실측)
 // 탐색 옵션을 바꿔 보고, 그래도 부족하면 우회 경유지를 넣어 다시 요청한다.
-import type { FallbackRoute, LatLngTuple, TravelMode } from "../../contracts";
+import type { FallbackRoute, HazardZone, LatLngTuple, TravelMode } from "../../contracts";
 import { sameRoute } from "./cost";
 import { distM, projector, resample } from "./geo";
 import { carRoutes, walkRoutes } from "./kakao";
+import { checkHazards, inHazard } from "./safety";
 import type { FetchResult, RawRoute } from "./types";
 
 export interface RouteApi { car: typeof carRoutes; walk: typeof walkRoutes }
@@ -60,29 +61,39 @@ export function backtrackRatio(line: LatLngTuple[]): number {
 
 const MAX_BACKTRACK = 0.1;
 
-/** 직선 경로의 양옆 지점. 실제 도로는 길찾기 API가 찾는다. */
-function detourPoints(from: LatLngTuple, to: LatLngTuple, mode: TravelMode): LatLngTuple[] {
+/**
+ * 우회 경유지 후보. 실제 도로는 길찾기 API가 찾는다.
+ * 1) 길을 막은 위험 구역의 양옆  2) 출발지~목적지 직선의 양옆
+ */
+export function detourPoints(
+  from: LatLngTuple, to: LatLngTuple, mode: TravelMode, blocking: HazardZone[],
+): LatLngTuple[] {
   const len = distM(from, to);
+  if (len === 0) return [];
   const v = projector(from)(to);
   const cos = Math.cos((from[0] * Math.PI) / 180);
+  const shift = (p: LatLngTuple, x: number, y: number): LatLngTuple => [p[0] + y / 110_540, p[1] + x / (111_320 * cos)];
   const out: LatLngTuple[] = [];
-  // 도보는 무료 호출량이 하루 1,000건이라 4곳만 시험한다.
-  const along = mode === "CAR" ? [0.35, 0.6] : [0.5];
-  for (const f of along) {
-    for (const side of [-0.5, -0.25, 0.25, 0.5]) {
-      const x = v.x * f - v.y * side;
-      const y = v.y * f + v.x * side;
-      if (len > 0) out.push([from[0] + y / 110_540, from[1] + x / (111_320 * cos)]);
+  for (const h of blocking.slice(0, 2)) {
+    for (const extra of mode === "CAR" ? [500, 1000, 1500, 2500, 3500] : [300, 800]) {
+      const d = h.radiusM + h.bufferM + extra;
+      for (const side of [d, -d]) out.push(shift(h.center, (-v.y / len) * side, (v.x / len) * side));
     }
   }
-  return out;
+  // 도보는 무료 호출량이 하루 1,000건이라 적게 시험한다.
+  for (const f of mode === "CAR" ? [0.35, 0.6] : [0.5]) {
+    for (const side of mode === "CAR" ? [-0.5, 0.5] : [-0.5, -0.25, 0.25, 0.5]) out.push(shift(from, v.x * f - v.y * side, v.y * f + v.x * side));
+  }
+  return out.filter((p) => !inHazard(p, blocking));
 }
 
 export async function detourRoutes(
   api: RouteApi, mode: TravelMode, from: LatLngTuple, to: LatLngTuple, known: RawRoute[],
+  hazards: HazardZone[],
 ): Promise<RawRoute[]> {
+  const blocking = hazards.filter((h) => known.some((k) => !checkHazards(k.polyline, [h]).ok));
   const results = await Promise.all(
-    detourPoints(from, to, mode).map((p) => (mode === "CAR" ? api.car(from, to, { via: [p] }) : api.walk(from, to, { via: [p] }))),
+    detourPoints(from, to, mode, blocking).map((p) => (mode === "CAR" ? api.car(from, to, { via: [p] }) : api.walk(from, to, { via: [p] }))),
   );
   const best = Math.min(...known.map((k) => k.durationSec));
   return merge(results).routes.filter(

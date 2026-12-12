@@ -2,7 +2,7 @@
 // 정본: docs/API_SPEC.md §7
 import { createHash } from "node:crypto";
 import type {
-  LatLngTuple, NavRoute, RouteNoticeCode, RouteRequest, RouteResponse, ScenarioState, Shelter, TravelMode,
+  FallbackRoute, LatLngTuple, NavRoute, RouteNoticeCode, RouteRequest, RouteResponse, ScenarioState, Shelter, TravelMode,
 } from "../../contracts";
 import { chooseRoute } from "../ai";
 import type { RouteChoice, RouteChoiceInput } from "../ai/types";
@@ -22,21 +22,31 @@ const TOTAL_MS = 12_000;
 const AI_MS = 5_500;
 const RECOMBINE_MS = 3_200;
 
-export interface RouteDeps { api: RouteApi; choose: typeof chooseRoute }
+export interface RouteDeps {
+  api: RouteApi;
+  choose: typeof chooseRoute;
+  saved: (scenarioId: string | null) => FallbackRoute[]; // 길찾기 API 장애 때 쓰는 저장 경로
+}
+
+const defaultDeps: RouteDeps = {
+  api: kakaoApi,
+  choose: chooseRoute,
+  saved: (id) => getScenarios().find((s) => s.id === id)?.fallbackRoutes ?? [],
+};
 
 interface Candidate { nav: NavRoute; facts: Facts; startsInHazard: boolean; exactMin: number }
 
 export async function findRoute(
-  req: RouteRequest, state: ScenarioState, deps: RouteDeps = { api: kakaoApi, choose: chooseRoute },
+  req: RouteRequest, state: ScenarioState, deps: RouteDeps = defaultDeps,
 ): Promise<RouteResponse> {
   const started = Date.now();
   const left = () => TOTAL_MS - (Date.now() - started);
   if (req.mode !== "WALK" && req.mode !== "CAR") throw new InputError("mode는 WALK 또는 CAR입니다");
-  const at = parseLocation(req);
   if (state.stageIndex < 0) throw new StateError("시나리오가 아직 시작되지 않았습니다");
+  const at = parseLocation(req, state.presets);
 
   const from: LatLngTuple = [at.lat, at.lng];
-  const { region, basePresetId } = await resolveRegion(req);
+  const { region, basePresetId } = await resolveRegion(req, state.presets);
   const place = officialPlace(judgeRegion(region, basePresetId, state), state);
   const official = place ? shelterOf(place, state) : null;
   const codes: RouteNoticeCode[] = [];
@@ -45,7 +55,7 @@ export async function findRoute(
   if (!official) codes.push("NO_OFFICIAL");
   else if (isFull(official, state.occupancies)) codes.push("OFFICIAL_FULL");
   else {
-    const found = await safeCandidates(deps.api, req.mode, from, official, state);
+    const found = await safeCandidates(deps, req.mode, from, official, state);
     cands = found.cands;
     if (!cands.length) codes.push(found.tooFar ? "WALK_TOO_FAR" : "OFFICIAL_UNREACHABLE");
   }
@@ -53,7 +63,7 @@ export async function findRoute(
   const isAlternative = !cands.length;
   if (isAlternative) {
     const shelters = alternativeShelters(from, req.mode, region, place, state);
-    const found = await Promise.all(shelters.map((s) => safeCandidates(deps.api, req.mode, from, s, state)));
+    const found = await Promise.all(shelters.map((s) => safeCandidates(deps, req.mode, from, s, state)));
     cands = found.flatMap((f) => f.cands);
   }
   cands.sort(byRule);
@@ -129,7 +139,7 @@ function evaluate(raw: RawRoute, mode: TravelMode, shelter: Shelter, state: Scen
 }
 
 async function safeCandidates(
-  api: RouteApi, mode: TravelMode, from: LatLngTuple, shelter: Shelter, state: ScenarioState,
+  { api, saved }: RouteDeps, mode: TravelMode, from: LatLngTuple, shelter: Shelter, state: ScenarioState,
 ): Promise<{ cands: Candidate[]; tooFar: boolean }> {
   const to: LatLngTuple = [shelter.lat, shelter.lng];
   // 직선거리부터 한도를 넘으면 걸어서 갈 수 없으므로 호출하지 않는다.
@@ -138,8 +148,7 @@ async function safeCandidates(
 
   const first = await baseRoutes(api, mode, from, to);
   if (first.failed) {
-    const sc = getScenarios().find((s) => s.id === state.scenarioId);
-    return { cands: check(fallbackRoutes(sc?.fallbackRoutes ?? [], state.presets, mode, from, shelter.id)), tooFar: false };
+    return { cands: check(fallbackRoutes(saved(state.scenarioId), state.presets, mode, from, shelter.id)), tooFar: false };
   }
   const tooFar =
     first.tooFar || (mode === "WALK" && first.routes.length > 0 && first.routes.every((r) => r.distanceM > MAX_WALK_M));
@@ -147,7 +156,7 @@ async function safeCandidates(
 
   let cands = check(first.routes);
   if (first.routes.length && cands.length < (mode === "CAR" ? 2 : 1)) {
-    cands = [...cands, ...check(await detourRoutes(api, mode, from, to, first.routes))];
+    cands = [...cands, ...check(await detourRoutes(api, mode, from, to, first.routes, state.hazards))];
   }
   return { cands, tooFar: false };
 }

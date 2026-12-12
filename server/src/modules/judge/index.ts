@@ -26,9 +26,9 @@ export type Located =
   | { kind: "preset"; preset: Preset; lat: number; lng: number }
   | { kind: "coord"; lat: number; lng: number };
 
-export function parseLocation(loc: LocationInput): Located {
+export function parseLocation(loc: LocationInput, presets: Preset[] = currentPresets()): Located {
   if (loc.usePreset !== undefined && loc.usePreset !== null) {
-    const preset = currentPresets().find((p) => p.id === loc.usePreset);
+    const preset = presets.find((p) => p.id === loc.usePreset);
     if (!preset) throw new InputError("없는 기준 위치입니다 (usePreset)");
     return { kind: "preset", preset, lat: preset.lat, lng: preset.lng };
   }
@@ -39,12 +39,14 @@ export function parseLocation(loc: LocationInput): Located {
   return { kind: "coord", lat, lng };
 }
 
-export async function resolveRegion(loc: LocationInput): Promise<Pick<JudgeResponse, "region" | "basePresetId">> {
-  const at = parseLocation(loc);
+export async function resolveRegion(
+  loc: LocationInput, presets: Preset[] = currentPresets(),
+): Promise<Pick<JudgeResponse, "region" | "basePresetId">> {
+  const at = parseLocation(loc, presets);
   if (at.kind === "preset") {
     return { region: { ...at.preset.region, source: "PRESET" }, basePresetId: at.preset.id };
   }
-  const near = currentPresets()
+  const near = presets
     .map((p) => ({ p, d: haversineM(at, p) }))
     .filter((x) => x.d <= PRESET_RANGE_M)
     .sort((a, b) => a.d - b.d)[0]?.p;

@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import type { LatLngTuple, RouteRequest, ScenarioState } from "../../contracts";
 import type { RouteChoice, RouteChoiceInput } from "../ai/types";
-import { stateAt } from "../judge/testing/wildfire";
-import type { RouteApi } from "./candidates";
-import { lengthM } from "./geo";
+import { stateAt, wildfire } from "../judge/testing/wildfire";
+import { detourPoints, type RouteApi } from "./candidates";
+import { distM, lengthM } from "./geo";
 import { findRoute, type RouteDeps } from "./index";
 import { findJoints } from "./joints";
 import { checkedReason, type Facts } from "./reason";
@@ -30,7 +30,7 @@ const api: RouteApi = {
   walk: async (a, b, o = {}) => ok(o.via ? [] : [raw([a, b], 4)]),
 };
 const noAi: RouteDeps["choose"] = async () => null;
-const deps = (o: Partial<RouteDeps> = {}): RouteDeps => ({ api, choose: noAi, ...o });
+const deps = (o: Partial<RouteDeps> = {}): RouteDeps => ({ api, choose: noAi, saved: () => wildfire.fallbackRoutes, ...o });
 const at = (usePreset: string, mode: "WALK" | "CAR"): RouteRequest => ({ usePreset, mode });
 
 const EXPECTED: [number, string, "WALK" | "CAR", string, boolean, string[]][] = [
@@ -69,6 +69,19 @@ test("W4: 정체 구간을 지나는 길은 추천에서 밀린다", async () =>
   assert.equal(r.route!.congested.length, 0);
   assert.equal(r.others[0]!.congested[0]!.source, "SCENARIO");
   assert.ok(r.reason.ko.includes("85%"));
+});
+
+test("우회 경유지는 길을 막은 위험 구역의 양옆에 놓고, 위험 구역 안에는 놓지 않는다", () => {
+  const h = stateAt(2).hazards;
+  const pts = detourPoints([36.7, 128.83], [36.73, 128.8], "CAR", h);
+  assert.equal(pts.filter((p) => Math.abs(distM(p, h[0]!.center) - 1100) < 5).length, 2, "양옆 각 1곳");
+  assert.ok(pts.every((p) => distM(p, h[0]!.center) >= 600));
+});
+
+test("기본 후보가 모두 막히면 경유지를 넣어 우회로를 찾는다", async () => {
+  const only: RouteApi = { ...api, car: async (a, b, o = {}) => ok([raw(o.via ? [a, ...o.via, b] : [a, b], 50)]) };
+  const r = await findRoute(at("venue", "CAR"), stateAt(2), deps({ api: only }));
+  assert.deepEqual([r.status, r.isAlternative, r.destination!.id], ["OK", false, "S1"]);
 });
 
 test("정원이 찬 공식 집결지 대신 등록 피난처를 안내한다", async () => {
