@@ -101,7 +101,7 @@ class AppStore extends ChangeNotifier {
   UserProfile profile;
   LocationChoice location;
   RiskLevel riskThreshold;
-  final String deviceToken;
+  String deviceToken;
   MapBackend mapBackend;
 
   ScenarioState? scenario;
@@ -379,6 +379,35 @@ class AppStore extends ChangeNotifier {
     profile = UserProfile.demo;
     prefs.profile = null;
     setSosConsent(false);
+  }
+
+  /// 휴대폰에 남긴 것을 모두 지우고 처음 설치한 상태로 돌아가요. 열린 SOS는 먼저 취소해요.
+  /// SOS를 보내는 중이거나 취소하지 못하면 아무것도 지우지 않고 false를 돌려줘요.
+  Future<bool> resetAll({required String cancelReason}) async {
+    if (sos.state is SosSending) return false;
+    if (sos.state is SosLive) {
+      await sos.cancel(cancelReason);
+      if (sos.state is SosLive) return false;
+    }
+    sos.forget();
+    await prefs.clear();
+    _judgeTimer?.cancel();
+    languageCode = 'ko';
+    onboarded = false;
+    sosConsent = false;
+    profile = UserProfile.demo;
+    location = LocationChoice.fromPersisted(null);
+    riskThreshold = _readRisk(null);
+    deviceToken = 'local-${const Uuid().v4()}';
+    prefs.deviceToken = deviceToken;
+    judge = null;
+    lastRoute = null;
+    bannerAlertId = null;
+    _seenAlertIds = {for (final a in scenario?.alerts ?? const <AlertView>[]) a.id};
+    _notify();
+    unawaited(_judgeNow());
+    unawaited(_register());
+    return true;
   }
 
   void completeOnboarding() {

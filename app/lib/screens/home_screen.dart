@@ -31,7 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openSettings() {
     _closeBasis();
-    return showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const SettingsSheet());
+    return showBlurredSheet<void>(context, (_) => const SettingsSheet());
   }
 
   @override
@@ -468,6 +468,7 @@ class SettingsSheet extends StatelessWidget {
             Navigator.of(context).pop();
           },
         ),
+        PillButton(label: s.resetAll, variant: PillVariant.ghost, onPressed: () => _confirmReset(context)),
         const SizedBox(height: 12),
         Center(
           child: Text(
@@ -479,4 +480,49 @@ class SettingsSheet extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 되돌릴 수 없어서 한 번 더 물어요. 지우고 나면 언어 선택부터 다시 시작해요.
+Future<void> _confirmReset(BuildContext context) async {
+  final store = AppScope.read(context);
+  final s = S.of(context);
+  final c = context.c;
+  final navigator = Navigator.of(context);
+  final router = GoRouter.of(context);
+  final yes = await showDialog<bool>(
+    context: context,
+    barrierColor: c.scrimModal,
+    barrierLabel: s.close,
+    builder: (ctx) => Dialog(
+      backgroundColor: c.surface,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(header: true, child: Text(s.resetAllTitle, style: AppType.heading.copyWith(color: c.text))),
+            const SizedBox(height: 8),
+            Text(s.resetAllBody, style: AppType.text.copyWith(color: c.text2)),
+            const SizedBox(height: 20),
+            PillButton(label: s.resetAllConfirm, variant: PillVariant.red, onPressed: () => Navigator.of(ctx).pop(true)),
+            const SizedBox(height: 8),
+            PillButton(label: s.close, variant: PillVariant.soft, onPressed: () => Navigator.of(ctx).pop(false)),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (yes != true) return;
+  final done = await store.resetAll(cancelReason: s.resetAllCancelReason);
+  if (!context.mounted) return;
+  if (!done) {
+    showSnack(context, s.resetAllFailed);
+    return;
+  }
+  navigator.pop();
+  router.go('/');
 }

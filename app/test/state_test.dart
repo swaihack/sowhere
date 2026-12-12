@@ -126,6 +126,23 @@ void main() {
     });
   });
 
+  test('full reset cancels an open SOS and clears everything on the phone', () async {
+    final (api, store) = await started(4, prefs: {'onboarded': true, 'lang': 'en', 'sosConsent': true});
+    await store.sos.send(store.sosRequest({}));
+    final token = store.deviceToken;
+    api.sosStatus = SosStatus.cancelled;
+    expect(await store.resetAll(cancelReason: 'reset'), isTrue);
+    expect(api.calls, contains('sosPatch:CANCEL'));
+    expect(store.sos.state, isA<SosIdle>());
+    expect(store.onboarded, isFalse);
+    expect(store.sosConsent, isFalse);
+    expect(store.lang, Lang.ko);
+    expect(store.prefs.openSos, isNull);
+    expect(store.deviceToken, isNot(token));
+    await settle();
+    expect(store.bannerAlertId, isNull);
+  });
+
   group('SosSession', () {
     test('send failure then retry reuses the clientRequestId and sends the queued message', () async {
       final (api, store) = await started(4);

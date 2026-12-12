@@ -12,6 +12,9 @@ class Prefs {
 
   final SharedPreferences _p;
 
+  /// 휴대폰에 저장한 것을 모두 지워요.
+  Future<void> clear() => _p.clear();
+
   String? get languageCode => _p.getString('lang');
   set languageCode(String? v) => _str('lang', v);
 

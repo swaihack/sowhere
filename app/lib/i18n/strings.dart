@@ -118,6 +118,18 @@ class S {
   String get clearProfile => _t('내 정보 지우기', 'Delete my info');
   String get profileCleared => _t('휴대폰에 저장한 내 정보를 지웠어요.', 'Your info was deleted from this phone.');
   String get chooseLanguageAgain => _t('언어 다시 고르기', 'Choose language again');
+  String get resetAll => _t('완전 초기화', 'Reset everything');
+  String get resetAllTitle => _t('처음부터 다시 시작할까요?', 'Start over?');
+  String get resetAllBody => _t(
+        '언어, 내 정보, 위치 기준, 알림 설정을 휴대폰에서 모두 지워요. 보낸 구조 요청이 있으면 취소해요.',
+        'Deletes your language, info, location and alert settings from this phone. An open rescue request is cancelled.',
+      );
+  String get resetAllConfirm => _t('모두 지우기', 'Delete everything');
+  String get resetAllCancelReason => _t('앱 초기화', 'App reset');
+  String get resetAllFailed => _t(
+        '지금은 초기화하지 못했어요. 구조 요청을 확인하고 다시 눌러 주세요.',
+        'Could not reset now. Check your rescue request and try again.',
+      );
   String get alertRisk => _t('알림 위험도', 'Alert level');
   String get alertRiskSub =>
       _t('고른 위험도 이상만 알려요. 내가 대상인 대피 명령, 장소 변경, 해제는 항상 알려요.',

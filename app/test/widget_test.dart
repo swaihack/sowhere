@@ -206,6 +206,31 @@ void main() {
     expect(req.lang, Lang.ko);
   });
 
+  testWidgets('settings blur the screen behind; full reset asks first, then restarts setup', (tester) async {
+    final api = FakeApi(stage: 2);
+    final store = await pumpApp(tester, api, prefs: const {'onboarded': true, 'lang': 'en', 'riskThreshold': 'HIGH'});
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Reset everything'));
+    await tester.tap(find.text('Reset everything'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(store.onboarded, isTrue);
+    expect(store.prefs.languageCode, 'en');
+
+    await tester.tap(find.text('Reset everything'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete everything'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('언어를 선택하세요', findRichText: true), findsOneWidget);
+    expect(store.onboarded, isFalse);
+    expect(store.prefs.languageCode, isNull);
+    expect(store.prefs.riskThreshold, isNull);
+  });
+
   testWidgets('SOS send failure: "not sent yet", retry reuses the clientRequestId', (tester) async {
     final api = FakeApi(stage: 4)..failSosCreates = 1000;
     await pumpApp(tester, api);

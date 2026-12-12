@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,34 @@ import '../state/location.dart';
 import '../theme/app_type.dart';
 import '../theme/tokens.dart';
 import 'controls.dart';
+
+/// 뒤 화면을 흐리게 하는 바텀시트. showModalBottomSheet에는 흐림 옵션이 없어요.
+class BlurredSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  BlurredSheetRoute({required super.builder, super.capturedThemes, super.barrierLabel, super.modalBarrierColor})
+      : super(isScrollControlled: true);
+
+  static const sigma = 8.0;
+
+  @override
+  Widget buildModalBarrier() => AnimatedBuilder(
+        animation: animation!,
+        builder: (_, barrier) => BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: sigma * animation!.value, sigmaY: sigma * animation!.value),
+          child: barrier,
+        ),
+        child: super.buildModalBarrier(),
+      );
+}
+
+Future<T?> showBlurredSheet<T>(BuildContext context, WidgetBuilder builder) {
+  final navigator = Navigator.of(context);
+  return navigator.push(BlurredSheetRoute<T>(
+    builder: builder,
+    capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierLabel: MaterialLocalizations.of(context).scrimLabel,
+    modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
+  ));
+}
 
 /// 아래에서 올라오는 시트의 공통 틀(손잡이 + 여백)
 class SheetBody extends StatelessWidget {
