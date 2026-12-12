@@ -76,6 +76,7 @@ test("우회 경유지는 길을 막은 위험 구역의 양옆에 놓고, 위�
   const pts = detourPoints([36.7, 128.83], [36.73, 128.8], "CAR", h);
   assert.equal(pts.filter((p) => Math.abs(distM(p, h[0]!.center) - 1100) < 5).length, 2, "양옆 각 1곳");
   assert.ok(pts.every((p) => distM(p, h[0]!.center) >= 600));
+  assert.equal(detourPoints([36.7, 128.83], [36.73, 128.8], "WALK", h).length, 4, "도보 호출량 제한");
 });
 
 test("기본 후보가 모두 막히면 경유지를 넣어 우회로를 찾는다", async () => {

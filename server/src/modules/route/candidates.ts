@@ -60,6 +60,7 @@ export function backtrackRatio(line: LatLngTuple[]): number {
 }
 
 const MAX_BACKTRACK = 0.1;
+const MAX_WALK_DETOURS = 4; // 도보 길찾기는 무료 호출량이 하루 1,000건
 
 /**
  * 우회 경유지 후보. 실제 도로는 길찾기 API가 찾는다.
@@ -80,11 +81,11 @@ export function detourPoints(
       for (const side of [d, -d]) out.push(shift(h.center, (-v.y / len) * side, (v.x / len) * side));
     }
   }
-  // 도보는 무료 호출량이 하루 1,000건이라 적게 시험한다.
   for (const f of mode === "CAR" ? [0.35, 0.6] : [0.5]) {
     for (const side of mode === "CAR" ? [-0.5, 0.5] : [-0.5, -0.25, 0.25, 0.5]) out.push(shift(from, v.x * f - v.y * side, v.y * f + v.x * side));
   }
-  return out.filter((p) => !inHazard(p, blocking));
+  const usable = out.filter((p) => !inHazard(p, blocking));
+  return mode === "WALK" ? usable.slice(0, MAX_WALK_DETOURS) : usable;
 }
 
 export async function detourRoutes(
