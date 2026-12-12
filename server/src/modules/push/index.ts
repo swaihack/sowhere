@@ -3,7 +3,7 @@ import { RISK_ORDER } from "../../contracts";
 import type {
   AlertView, DeviceRegisterRequest, JudgeResponse, Lang, PushResult, RiskLevel, ScenarioState,
 } from "../../contracts";
-import { judgeRegion, resolveRegion } from "../judge";
+import { judgeRegion, parseLocation, resolveRegion } from "../judge";
 import { InputError } from "../judge/errors";
 import { shouldPush } from "../judge/rules";
 import { deliver } from "./fcm";
@@ -33,15 +33,15 @@ export async function registerDevice(req: DeviceRegisterRequest): Promise<number
   if (req.lang !== "ko" && req.lang !== "en") throw new InputError("lang은 ko 또는 en입니다");
   if (!RISK_ORDER.includes(req.riskThreshold)) throw new InputError("riskThreshold는 LOW, MEDIUM, HIGH 중 하나입니다");
 
+  const hasLocation = req.usePreset != null || req.lat != null || req.lng != null;
+  if (hasLocation) parseLocation(req); // 잘못된 요청은 저장된 값을 건드리기 전에 거부한다
+
   const { devices, seq } = store();
   const token = req.token.trim();
   // 같은 기기의 요청이 겹치면 마지막 요청만 남긴다 (행정구역 조회 시간이 서로 다를 수 있음).
   const mine = (seq.get(token) ?? 0) + 1;
   seq.set(token, mine);
-
-  const hasLocation = req.usePreset != null || req.lat != null || req.lng != null;
-  const region = hasLocation ? (await resolveRegion(req)).region : NO_REGION;
-  if (seq.get(token) === mine) {
+  const save = (region: Device["region"]) =>
     devices.set(token, {
       platform: req.platform,
       deviceName: typeof req.deviceName === "string" ? req.deviceName.slice(0, 50) : null,
@@ -50,6 +50,13 @@ export async function registerDevice(req: DeviceRegisterRequest): Promise<number
       region,
       registeredAt: new Date().toISOString(),
     });
+
+  if (!hasLocation) save(NO_REGION);
+  else {
+    // 행정구역을 조회하는 동안 발령된 문자도 받도록 먼저 저장한다. 위치를 모르면 "확인 필요"로 취급된다.
+    save(devices.get(token)?.region ?? NO_REGION);
+    const { region } = await resolveRegion(req);
+    if (seq.get(token) === mine) save(region);
   }
   return devices.size;
 }

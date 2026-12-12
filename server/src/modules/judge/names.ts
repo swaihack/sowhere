@@ -23,7 +23,6 @@ export function targetLabel(targets: Target[], lang: "ko" | "en"): string {
 
 export function regionLabel(region: Region, lang: "ko" | "en"): string {
   const parts = [region.eupmyeon, region.ri].filter((x): x is string => !!x);
-  const shown = parts.length ? parts : region.sigungu ? [region.sigungu] : [];
-  if (!shown.length) return lang === "en" ? "an unknown location" : "위치 확인 불가";
-  return shown.map((s) => (lang === "en" ? placeNameEn(s) : s)).join(" ");
+  if (!parts.length) return lang === "en" ? "an unknown location" : "위치 확인 불가";
+  return parts.map((s) => (lang === "en" ? placeNameEn(s) : s)).join(" ");
 }

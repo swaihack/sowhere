@@ -54,8 +54,8 @@ test("통제 도로: 나란히 가면 제외, 수직 교차는 허용", () => {
 
 test("도보는 5km를 넘으면 제외", () => {
   const r = { polyline: [at(0, 0), at(100, 0)], distanceM: 5001 };
-  assert.equal(isSafe(r, "WALK", [], [], []).ok, false);
-  assert.equal(isSafe(r, "CAR", [], [], []).ok, true);
+  assert.equal(isSafe(r, at(0, 0), at(100, 0), "WALK", [], [], []).ok, false);
+  assert.equal(isSafe(r, at(0, 0), at(100, 0), "CAR", [], [], []).ok, true);
 });
 
 test("가상 정체 지연: 1km를 60km/h 대신 10km/h로 지나면 약 5분 증가", () => {

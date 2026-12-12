@@ -74,10 +74,11 @@ export function usesClosedRoad(line: LatLngTuple[], conditions: RoadCondition[],
 }
 
 export function isSafe(
-  r: { polyline: LatLngTuple[]; distanceM: number }, mode: TravelMode,
+  r: { polyline: LatLngTuple[]; distanceM: number }, from: LatLngTuple, to: LatLngTuple, mode: TravelMode,
   hazards: HazardZone[], conditions: RoadCondition[], controls: RoadControl[],
 ): HazardCheck {
-  const h = checkHazards(r.polyline, hazards);
+  // 길찾기 API의 선은 도로에서 시작하고 끝난다. 사용자와 피난처까지의 연결 구간도 함께 검사한다.
+  const h = checkHazards([from, ...r.polyline, to], hazards);
   const ok = h.ok && !(mode === "WALK" && r.distanceM > MAX_WALK_M) && !usesClosedRoad(r.polyline, conditions, controls);
   return { ...h, ok };
 }
