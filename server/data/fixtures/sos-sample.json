@@ -1,0 +1,36 @@
+{
+  "sos": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "status": "SENT",
+    "lat": 36.41045,
+    "lng": 128.90985,
+    "accuracyM": null,
+    "region": {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": "묵계리"
+    },
+    "lang": "en",
+    "mode": "CAR",
+    "destinationPlaceId": "S2",
+    "alertIds": [
+      "G4",
+      "G3"
+    ],
+    "profile": {
+      "mobility": [],
+      "companions": 1
+    },
+    "messages": [
+      {
+        "text": "Road is blocked. Two people at Manhyujeong. Heavy smoke.",
+        "via": "TEXT",
+        "at": "2026-12-13T01:30:00.000Z"
+      }
+    ],
+    "agency": null,
+    "cancelReason": null,
+    "createdAt": "2026-12-13T01:30:00.000Z",
+    "updatedAt": "2026-12-13T01:30:00.000Z"
+  }
+}
