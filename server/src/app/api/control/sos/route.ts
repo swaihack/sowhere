@@ -1,4 +1,6 @@
-import { OPTIONS, pending, requireControl, respond } from "../../../../lib/demo-http";
+import type { SosControlRequest } from "../../../../contracts";
+import { OPTIONS, readObject, requireControl, respond } from "../../../../lib/demo-http";
+import { controlSos, listSos } from "../../../../modules/sos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,10 +9,13 @@ export { OPTIONS };
 export function GET(request: Request): Promise<Response> {
   return respond(() => {
     requireControl(request);
-    return { items: [] };
+    return listSos();
   });
 }
 
 export function POST(request: Request): Promise<Response> {
-  return pending("가상 관제 제어 기능을 준비 중입니다.", request);
+  return respond(async () => {
+    requireControl(request);
+    return { sos: controlSos(await readObject<SosControlRequest>(request)) };
+  });
 }

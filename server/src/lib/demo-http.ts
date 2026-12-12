@@ -62,10 +62,3 @@ export async function respond(operation: () => unknown | Promise<unknown>): Prom
     return Response.json(body, { status: known ? error.status : 500, headers });
   }
 }
-
-export function pending(message: string, request?: Request): Promise<Response> {
-  return respond(() => {
-    if (request) requireControl(request);
-    throw new DemoApiError("INTERNAL", message, 501);
-  });
-}

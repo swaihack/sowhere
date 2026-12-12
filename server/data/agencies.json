@@ -1,0 +1,6 @@
+[
+  { "id": "AG1", "name": "(가상) 길안 현장대응팀", "lat": 36.454, "lng": 128.895, "available": true, "source": "SCENARIO" },
+  { "id": "AG2", "name": "(가상) 묵계 구조지원팀", "lat": 36.425, "lng": 128.914, "available": true, "source": "SCENARIO" },
+  { "id": "AG3", "name": "(가상) 길안 북부지원팀", "lat": 36.476, "lng": 128.884, "available": true, "source": "SCENARIO" },
+  { "id": "AG4", "name": "(가상) 길안 예비팀", "lat": 36.445, "lng": 128.903, "available": false, "source": "SCENARIO" }
+]

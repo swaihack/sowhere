@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>시나리오 제어 · 그래서, 어디로?</title>
+  <link rel="stylesheet" href="/demo-console.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="tag">[시연]</p><h1>시나리오 제어</h1></div>
+      <p id="connection" class="status">연결 중</p>
+    </header>
+    <p id="error" role="alert" hidden></p>
+    <section class="panel" aria-labelledby="scenario-title">
+      <h2 id="scenario-title">재난 시나리오</h2>
+      <label for="scenario">선택</label>
+      <select id="scenario"></select>
+      <div class="actions">
+        <button type="button" data-action="START" class="primary" disabled>시작</button>
+        <button type="button" data-action="NEXT" disabled>다음 단계</button>
+        <button type="button" data-action="RESET" disabled>초기화</button>
+      </div>
+      <dl class="fields">
+        <div><dt>현재 단계</dt><dd id="current">대기</dd></div>
+        <div><dt>다음 단계</dt><dd id="next">—</dd></div>
+        <div><dt>연결된 소켓</dt><dd id="sockets">0</dd></div>
+        <div><dt>등록 기기</dt><dd id="devices">0</dd></div>
+      </dl>
+    </section>
+    <div class="columns">
+      <section class="panel" aria-labelledby="alert-title">
+        <h2 id="alert-title">최신 재난문자</h2>
+        <p id="metadata" class="muted"></p>
+        <p id="original">발령된 재난문자가 없습니다.</p>
+        <div id="analysis" hidden>
+          <h3 id="summary-title">요약</h3>
+          <p id="summary-ko"></p>
+          <p id="summary-en" lang="en"></p>
+          <div id="extraction" hidden>
+            <h3>AI 추출</h3>
+            <ul id="instructions"></ul>
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="push-title">
+        <h2 id="push-title">최근 푸시</h2>
+        <dl class="fields">
+          <div><dt>발송</dt><dd id="sent">—</dd></div>
+          <div><dt>실패</dt><dd id="failed">—</dd></div>
+          <div><dt>설정으로 제외</dt><dd id="skipped">—</dd></div>
+        </dl>
+        <h3>최근 로그</h3>
+        <ol id="logs" class="logs"><li>연결 대기</li></ol>
+      </section>
+    </div>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    "use strict";
+    const token = new URLSearchParams(location.search).get("token");
+    history.replaceState(null, "", location.pathname);
+    const byId = (id) => document.getElementById(id);
+    const select = byId("scenario");
+    const buttons = [...document.querySelectorAll("[data-action]")];
+    const time = new Intl.DateTimeFormat("ko-KR", { timeStyle: "medium", timeZone: "Asia/Seoul" });
+    const actions = { START: "시작", NEXT: "다음 단계", RESET: "초기화" };
+    let state = null;
+    let busy = false;
+    let lastVersion = -1;
+
+    function error(message) {
+      byId("error").textContent = message || "";
+      byId("error").hidden = !message;
+    }
+
+    function log(message) {
+      const history = byId("logs");
+      const item = document.createElement("li");
+      item.textContent = time.format(new Date()) + " · " + message;
+      history.prepend(item);
+      while (history.children.length > 20) history.lastElementChild.remove();
+    }
+
+    function buttonsState() {
+      for (const button of buttons) {
+        const action = button.dataset.action;
+        const blocked = (action === "START" && !select.value) || (action === "NEXT" && (!state || !state.nextStageLabel || state.stageIndex < 0));
+        button.disabled = busy || !state || !token || blocked;
+      }
+    }
+
+    function renderPush(push) {
+      for (const key of ["sent", "failed", "skipped"]) byId(key).textContent = push?.[key] ?? "—";
+    }
+
+    function render(nextState) {
+      if (nextState.version < lastVersion) return;
+      const changed = nextState.version !== lastVersion;
+      const previous = select.value;
+      state = nextState;
+      lastVersion = state.version;
+      select.replaceChildren(...state.available.map(({ id, title }) => new Option(title, id)));
+      if (state.available.some(({ id }) => id === previous)) select.value = previous;
+      const definition = state.available.find(({ id }) => id === state.scenarioId);
+      byId("current").textContent = definition?.stageLabels[state.stageIndex] ?? "대기";
+      byId("next").textContent = state.nextStageLabel ?? "—";
+      byId("sockets").textContent = state.stats.sockets;
+      byId("devices").textContent = state.stats.devices;
+      const alert = state.alerts[0];
+      byId("metadata").textContent = alert ? alert.sender + " · " + alert.officialLevel + " · " + time.format(new Date(alert.issuedAt)) : "";
+      byId("original").textContent = alert?.text ?? "발령된 재난문자가 없습니다.";
+      byId("analysis").hidden = !alert;
+      byId("summary-title").textContent = alert?.summarySource === "AI" ? "AI 요약" : "기본 요약";
+      byId("summary-ko").textContent = alert?.summary.ko ?? "";
+      byId("summary-en").textContent = alert?.summary.en ?? "";
+      byId("extraction").hidden = !alert?.extraction;
+      const instructions = alert?.extraction?.instructions ?? [];
+      byId("instructions").replaceChildren(...instructions.map((instruction) => {
+        const item = document.createElement("li");
+        item.textContent = [instruction.mode, instruction.destinationName, instruction.evidence].filter(Boolean).join(" · ");
+        return item;
+      }));
+      if (changed) log(alert ? byId("current").textContent : "시나리오 대기");
+      if (!alert) renderPush(null);
+      buttonsState();
+    }
+
+    async function refresh() {
+      const response = await fetch("/api/scenario", { cache: "no-store" });
+      if (!response.ok) throw new Error("시나리오 상태를 불러오지 못했습니다.");
+      render(await response.json());
+    }
+
+    async function send(action) {
+      busy = true;
+      buttonsState();
+      error("");
+      try {
+        const response = await fetch("/api/control", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-control-token": token },
+          body: JSON.stringify({ action, scenarioId: select.value }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error?.message ?? "제어 요청이 실패했습니다.");
+        render(body.state);
+        if (body.state.version === lastVersion) renderPush(body.push);
+        if (body.push) log("푸시 발송 " + body.push.sent + " · 실패 " + body.push.failed + " · 제외 " + body.push.skipped);
+        if (action === "RESET") log(actions[action]);
+      } catch (err) {
+        error(err.message);
+      } finally {
+        busy = false;
+        buttonsState();
+      }
+    }
+
+    if (token) {
+      for (const button of buttons) button.addEventListener("click", () => void send(button.dataset.action));
+      const socket = io({ auth: { controlToken: token } });
+      socket.on("connect", () => {
+        lastVersion = -1;
+        renderPush(null);
+        byId("connection").textContent = "연결됨";
+      });
+      socket.on("disconnect", () => { byId("connection").textContent = "재연결 중"; });
+      socket.on("connect_error", () => { byId("connection").textContent = "연결 실패"; });
+      socket.on("scenario:update", render);
+      refresh().catch((err) => error(err.message));
+      setInterval(() => { if (socket.connected && !busy) refresh().catch(() => {}); }, 5000);
+    } else {
+      error("제어 토큰이 포함된 주소로 다시 열어 주세요.");
+    }
+  </script>
+</body>
+</html>

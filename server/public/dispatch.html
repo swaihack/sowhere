@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>가상 관제 · 그래서, 어디로?</title>
+  <link rel="stylesheet" href="/demo-console.css">
+  <style>
+    article.panel { border-left: 4px solid #65988b; }
+    article[data-state="SENT"] { border-left-color: #ad632c; }
+    article[data-state="CANCELLED"] { border-left-color: #a8b3ac; background: #f5f6f5; }
+    .heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .details { overflow-wrap: anywhere; }
+    .details div { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+    .details dd { font-weight: 500; }
+    .messages { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="tag">[시연] 실제 119 아님</p><h1>가상 관제</h1></div>
+      <p class="status" id="connection">연결 중</p>
+    </header>
+    <p id="error" role="alert" hidden></p>
+    <div class="actions">
+      <button id="sound" type="button">알림음 켜기</button>
+      <button id="refresh" type="button">새로고침</button>
+    </div>
+    <section aria-labelledby="requests-title">
+      <h2 id="requests-title">SOS 요청</h2>
+      <p id="new" class="muted" role="status"></p>
+      <div id="requests"></div>
+    </section>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    "use strict";
+    const token = new URLSearchParams(location.search).get("token");
+    history.replaceState(null, "", location.pathname);
+    const byId = (id) => document.getElementById(id);
+    const labels = { SENT: "접수", ACKNOWLEDGED: "확인", DISPATCHED: "출동 중", CLOSED: "종료", CANCELLED: "취소" };
+    const mobility = { WHEELCHAIR: "휠체어", WALK_DIFFICULT: "보행 불편", VISUAL: "시각", HEARING: "청각", OTHER: "기타" };
+    let audio;
+    let items = [];
+    let shelters = new Map();
+    let requestNo = 0;
+    let pending = false;
+    let loaded = false;
+    let approved = false;
+    const notified = new Set();
+
+    function element(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function error(message) {
+      byId("error").textContent = message || "";
+      byId("error").hidden = !message;
+    }
+
+    function elapsed(start) {
+      const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(start)) / 1000));
+      return seconds < 60 ? seconds + "초 경과" : Math.floor(seconds / 60) + "분 " + seconds % 60 + "초 경과";
+    }
+
+    function beep() {
+      if (audio?.state !== "running") return;
+      const tone = audio.createOscillator();
+      const level = audio.createGain();
+      tone.frequency.value = 660;
+      level.gain.value = .1;
+      tone.connect(level).connect(audio.destination);
+      tone.start();
+      tone.stop(audio.currentTime + .24);
+    }
+
+    function announce(sos) {
+      if (notified.has(sos.id)) return;
+      notified.add(sos.id);
+      byId("new").textContent = "새 SOS 요청이 접수됐습니다.";
+      beep();
+    }
+
+    function field(list, label, value) {
+      if (!value) return;
+      const group = element("div");
+      group.append(element("dt", label), element("dd", value));
+      list.append(group);
+    }
+
+    function action(text, fn, enabled = true) {
+      const button = element("button", text);
+      button.type = "button";
+      button.disabled = pending || !enabled;
+      button.addEventListener("click", fn);
+      return button;
+    }
+
+    function card(sos) {
+      const article = element("article", undefined, "panel");
+      article.dataset.state = sos.status;
+      const heading = element("div", undefined, "heading");
+      const elapsedTime = element("span", elapsed(sos.createdAt), "muted");
+      elapsedTime.dataset.createdAt = sos.createdAt;
+      heading.append(element("h3", labels[sos.status] ?? sos.status), elapsedTime);
+      article.append(heading);
+      const details = element("dl", undefined, "fields details");
+      field(details, "이름", sos.profile?.name);
+      field(details, "행정구역", [sos.region.sigungu, sos.region.eupmyeon, sos.region.ri].filter(Boolean).join(" ") || "확인 전");
+      field(details, "위치", sos.lat === null ? "위치 없음" : sos.lat.toFixed(6) + ", " + sos.lng.toFixed(6));
+      field(details, "이동 불편", sos.profile?.mobility.map((value) => mobility[value]).join(", "));
+      field(details, "언어", sos.lang === "en" ? "영어" : "한국어");
+      field(details, "이동수단", sos.mode === "WALK" ? "도보" : sos.mode === "CAR" ? "차" : "확인 전");
+      field(details, "가던 피난처", shelters.get(sos.destinationPlaceId) ?? sos.destinationPlaceId);
+      field(details, "동행", sos.profile?.companions == null ? null : sos.profile.companions + "명");
+      field(details, "메모", sos.profile?.note);
+      field(details, "배정 기관", sos.agency?.name);
+      field(details, "취소 사유", sos.cancelReason);
+      article.append(details);
+      if (sos.messages.length) {
+        article.append(element("h4", "현장 설명"));
+        for (const message of sos.messages) article.append(element("p", message.text, "messages"));
+      }
+      const controls = element("div", undefined, "actions");
+      if (sos.status === "SENT") controls.append(action("확인", () => void send(sos.id, "ACKNOWLEDGE")));
+      if (sos.status === "SENT" || sos.status === "ACKNOWLEDGED") {
+        if (sos.nearestAgencies.length) {
+          const agencies = element("select");
+          agencies.setAttribute("aria-label", "가까운 가상 기관");
+          for (const { agency, distanceM } of sos.nearestAgencies) {
+            agencies.append(new Option(agency.name + " · " + Math.round(distanceM).toLocaleString("ko-KR") + "m", agency.id));
+          }
+          controls.append(agencies, action("출동", () => void send(sos.id, "DISPATCH", agencies.value)));
+        } else {
+          controls.append(element("p", "거리순으로 표시할 가상 기관이 없습니다.", "muted"));
+        }
+      }
+      if (sos.status === "DISPATCHED") controls.append(action("종료", () => void send(sos.id, "CLOSE")));
+      if (controls.childElementCount) article.append(controls);
+      return article;
+    }
+
+    function render() {
+      byId("requests").replaceChildren(...(items.length ? items.map(card) : [
+        element("p", loaded ? "접수된 SOS가 없습니다." : "목록을 불러오는 중입니다.", "panel"),
+      ]));
+    }
+
+    async function request(body) {
+      const response = await fetch("/api/control/sos", {
+        method: body ? "POST" : "GET",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "x-control-token": token },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message ?? "관제 요청에 실패했습니다.");
+      return data;
+    }
+
+    async function refresh() {
+      const version = ++requestNo;
+      try {
+        const data = await request();
+        if (version !== requestNo) return;
+        items = data.items;
+        loaded = true;
+        approved = true;
+        error("");
+        render();
+      } catch (err) {
+        if (version !== requestNo) return;
+        error(err.message);
+      }
+    }
+
+    async function send(id, operation, agencyId) {
+      pending = true;
+      render();
+      try {
+        await request({ id, action: operation, agencyId });
+        await refresh();
+      } catch (err) {
+        error(err.message);
+      } finally {
+        pending = false;
+        render();
+      }
+    }
+
+    render();
+    if (token) {
+      byId("refresh").addEventListener("click", () => void refresh());
+      byId("sound").addEventListener("click", async () => {
+        try {
+          audio ??= new AudioContext();
+          await audio.resume();
+          byId("sound").textContent = "알림음 켜짐";
+          byId("sound").disabled = true;
+        } catch {
+          error("이 브라우저에서 알림음을 재생할 수 없습니다.");
+        }
+      });
+      const socket = io({ auth: { controlToken: token } });
+      socket.on("connect", () => {
+        byId("connection").textContent = "연결됨";
+        void refresh();
+      });
+      socket.on("disconnect", () => { byId("connection").textContent = "재연결 중"; });
+      socket.on("connect_error", () => { byId("connection").textContent = "연결 실패"; });
+      socket.on("scenario:update", ({ shelters: places }) => {
+        if (places.length) shelters = new Map(places.map(({ id, name }) => [id, name]));
+        render();
+      });
+      socket.on("sos:update", (sos) => {
+        if (approved && sos.status === "SENT" && !items.some(({ id }) => id === sos.id)) announce(sos);
+        void refresh();
+      });
+      socket.on("sos:reset", () => {
+        requestNo++;
+        items = [];
+        byId("new").textContent = "";
+        notified.clear();
+        render();
+        void refresh();
+      });
+      void refresh();
+      setInterval(() => {
+        for (const node of document.querySelectorAll("[data-created-at]")) node.textContent = elapsed(node.dataset.createdAt);
+      }, 1000);
+    } else {
+      error("제어 토큰이 포함된 주소로 다시 열어 주세요.");
+    }
+  </script>
+</body>
+</html>
