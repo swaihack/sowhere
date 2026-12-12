@@ -19,7 +19,7 @@ export async function complete(messages: OpenAI.ChatCompletionMessageParam[], op
 }): Promise<string>
 ```
 - `baseURL: "https://api.cerebras.ai/v1"`, `temperature: 0.2`. 클라이언트는 함수 안에서 만든다 (키가 없어도 서버가 켜져야 함).
-- 최근 60초 호출 시각을 `globalThis.__sowhere_ai.calls` 에 두고 한도(기본 5, 콘솔에서 확인한 값으로 변경)를 지킨다.
+- 최근 60초 호출 시각을 `globalThis.__sowhere_ai.calls` 에 두고 한도(`CEREBRAS_RPM`, 기본 5. 12월 12일 확인한 실제 한도는 분당 450회라 60으로 둔다)를 지킨다.
 - `wait: true` 는 사전 생성에만 쓴다. 사전 생성은 **한도 중 2회분을 남겨 두고** 기다려, 경로·상담 요청이 막히지 않게 한다.
 - 429를 받으면 `wait: false` 는 즉시 실패, `wait: true` 는 13초 뒤 1회 재시도.
 - 생각 과정을 출력하는 모델이면 최종 답만 남긴다. JSON은 코드 블록 표시를 떼고 `JSON.parse` 하며, 실패하면 검증 실패로 본다.
@@ -93,6 +93,7 @@ export async function complete(messages: OpenAI.ChatCompletionMessageParam[], op
 [후보] {candidates JSON}
 [갈아탈 지점] {joints JSON 또는 "없음"}
 ```
+- 모든 후보가 같은 값(정체, 위험 구역 거리, 피난처 여유)은 보내지 않는다. 같은데도 "가장 멀다"고 쓰는 일을 막기 위해서다.
 - 제한 시간 5초, `wait: false`. 실패·한도 초과면 `null` 을 반환한다 (BE-B가 규칙 결과 사용).
 - 캐시: `opts.skipCache` 가 아니면 `cacheKey` 로 먼저 찾는다. 결과는 메모리와 파일에 저장한다.
 - 검증: ID가 입력에 있는지, `RECOMBINE` 의 세 ID가 같은 지점 항목인지 확인한다.
@@ -118,14 +119,14 @@ export async function complete(messages: OpenAI.ChatCompletionMessageParam[], op
 5. 대상이 아니면 그렇게 알리되 문자를 계속 확인하라고 덧붙인다. "안전하다"고 말하지 않는다.
 6. 답할 수 없는 질문(다른 지역, 의료, 실시간 상황)에는 공식 재난문자와 119 안내를 확인하라고 답한다.
 7. 위급하다고 하면 바로 119에 전화하라고 먼저 말한다. 앱의 SOS는 시연용이라고 알린다.
-8. {lang} 로 4문장 이내.
+8. {lang} 로 4문장 이내. "그 자리에서 기다려라"처럼 자료에 없는 행동 요령은 지어내지 않는다.
 
 [현재 상황]
 단계, 사용자 행정구역(시군·읍면·리), 안내 중인 경로(목적지, 이동수단, 거리, 시간, 대안 여부),
 문자 목록(발신·시각·긴급단계·상태·사용자 판정·원문·지시)
 ```
 - 경로의 목적지 이름은 `state.shelters` 에 있는 것만 사용한다 (요청 값을 그대로 믿지 않음).
-- 실패 시: 대표 카드 요약 + "자세한 내용은 문자 원문을 확인하세요." / "Please check the original alert."
+- 실패 시: 대표 카드 요약 + "자세한 내용은 문자 원문을 확인하세요. 위급하면 바로 119에 전화하세요." / "Please check the original alert. In an emergency, call 119 now."
 
 | 질문 (G3, 만휴정) | 기대 요지 |
 |---|---|
