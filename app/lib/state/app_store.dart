@@ -172,6 +172,8 @@ class AppStore extends ChangeNotifier {
   void _acceptScenario(ScenarioState s) {
     final prev = scenario;
     final restarted = prev != null && (s.version < prev.version || s.stageIndex < prev.stageIndex);
+    // START·RESET은 서버의 SOS 기록도 지워요 (API_SPEC §3-2). 앱도 새 요청을 받을 수 있게 비워요.
+    if (prev != null && (restarted || (prev.started && !s.started))) sos.forget();
     if (restarted || !s.started) {
       judge = null;
       lastRoute = null;
@@ -238,17 +240,23 @@ class AppStore extends ChangeNotifier {
 
   void _bannerFor(JudgeResponse res) {
     final seen = _seenAlertIds ??= {};
+    String? pick;
     for (final c in res.cards) {
       if (!seen.add(c.alertId)) continue;
       final vm = cardVm(c.alertId);
-      if (vm != null && bannerAlertId == null && _shouldNotify(vm)) bannerAlertId = c.alertId;
+      if (pick == null && vm != null && _shouldNotify(vm)) pick = c.alertId;
     }
+    // 카드는 급한 순서라 새 문자 중 첫 번째가 가장 급해요. 이전 배너가 남아 있어도 바꿔요.
+    if (pick != null) bannerAlertId = pick;
   }
 
   void _bannerForUnjudged(ScenarioState s) {
     final seen = _seenAlertIds ??= {};
     for (final a in s.alerts) {
-      if (seen.add(a.id)) bannerAlertId ??= a.id;
+      if (seen.add(a.id)) {
+        bannerAlertId = a.id;
+        break;
+      }
     }
   }
 

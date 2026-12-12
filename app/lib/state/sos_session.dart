@@ -85,6 +85,7 @@ class SosSession extends ChangeNotifier {
   /// 보내지 못한 설명. 화면에서 다시 보낼 수 있어요.
   String? unsentMessage;
   Timer? _timer;
+  Timer? _retryTimer;
   bool _polling = false;
   bool _disposed = false;
 
@@ -107,6 +108,11 @@ class SosSession extends ChangeNotifier {
       _notify();
     } on ApiException catch (e) {
       _set(SosUnsent(req, e));
+      // 같은 clientRequestId라 서버가 중복을 막아요 (PROJECT_PLAN §5-5). 잘못된 요청은 다시 보내도 같아요.
+      if (e.failure != ApiFailure.badRequest) {
+        _retryTimer?.cancel();
+        _retryTimer = Timer(pollEvery, retry);
+      }
     }
   }
 
@@ -150,6 +156,17 @@ class SosSession extends ChangeNotifier {
   /// 끝났거나 초기화됐거나 보내기를 그만둔 뒤 새 SOS를 보낼 수 있게 해요.
   void dismiss() {
     if (_state is SosLive || _state is SosSending || _state is SosRestoring) return;
+    _retryTimer?.cancel();
+    unsentMessage = null;
+    _firstMessage = null;
+    _set(const SosIdle());
+  }
+
+  /// 서버가 SOS 기록을 지웠을 때(START·RESET) 보내는 중이 아니면 처음 상태로 돌아가요.
+  void forget() {
+    if (_state is SosSending) return;
+    _retryTimer?.cancel();
+    _stop();
     unsentMessage = null;
     _firstMessage = null;
     _set(const SosIdle());
@@ -213,6 +230,7 @@ class SosSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _retryTimer?.cancel();
     super.dispose();
   }
 }

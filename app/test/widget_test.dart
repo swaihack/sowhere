@@ -207,7 +207,7 @@ void main() {
   });
 
   testWidgets('SOS send failure: "not sent yet", retry reuses the clientRequestId', (tester) async {
-    final api = FakeApi(stage: 4)..failSosCreates = 1;
+    final api = FakeApi(stage: 4)..failSosCreates = 1000;
     await pumpApp(tester, api);
     await tester.tap(find.text('구조 요청'));
     await tester.pumpAndSettle();
@@ -215,16 +215,16 @@ void main() {
     await tester.tap(find.text('휠체어를 써요'));
     await tester.pump();
     await holdSos(tester);
-    await tester.pumpAndSettle();
     expect(find.text('아직 전송되지 않았어요'), findsOneWidget);
-    expect(find.text('119 전화'), findsOneWidget);
+    expect(find.text('119 전화'), findsWidgets);
 
+    api.failSosCreates = 0;
     await tester.tap(find.text('다시 보내기'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('가상 관제로 보냈어요'), findsOneWidget);
-    expect(api.sosRequests, hasLength(2));
-    expect(api.sosRequests[0].clientRequestId, api.sosRequests[1].clientRequestId);
+    expect(api.sosRequests.length, greaterThan(2), reason: 'retried by itself while offline');
+    expect(api.sosRequests.map((r) => r.clientRequestId).toSet(), hasLength(1));
     expect(api.sosRequests.first.profile!.mobility, [Mobility.wheelchair]);
     expect(api.calls, contains('sosPatch:MESSAGE'));
   });

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
@@ -121,6 +122,7 @@ class HttpApi implements SowhereApi {
     try {
       res = await http.Response.fromStream(await _client.send(req).timeout(timeout));
     } on Object catch (e) {
+      debugPrint('[api] $method $path network: $e');
       throw ApiException(ApiFailure.network, '$e');
     }
     if (res.statusCode >= 400) {

@@ -202,9 +202,10 @@ class _RouteScreenState extends State<RouteScreen> {
             Text(res.decidedBy == DecidedBy.ai ? s.aiReason : s.ruleReason, style: AppType.label.copyWith(color: c.primaryText)),
             const SizedBox(height: 6),
             Text(res.reason.of(s.lang), style: AppType.text.copyWith(color: c.text, fontWeight: FontWeight.w600)),
-            if (route.hazardClearanceM case final m?) ...[
+            // 규칙 문구는 위험 구역까지의 거리를 이미 담고 있어요.
+            if (res.decidedBy == DecidedBy.ai && route.hazardClearanceM != null) ...[
               const SizedBox(height: 4),
-              Text(s.clearance(m), style: AppType.sub.copyWith(color: c.text2)),
+              Text(s.clearance(route.hazardClearanceM!), style: AppType.sub.copyWith(color: c.text2)),
             ],
           ],
         ),

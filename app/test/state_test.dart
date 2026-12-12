@@ -46,6 +46,16 @@ void main() {
     expect(store.bannerAlertId, 'G2');
   });
 
+  test('a more urgent new alert replaces a banner that is still showing', () async {
+    final (api, store) = await started(0);
+    api.emitStage(1);
+    await settle();
+    expect(store.bannerAlertId, 'G1');
+    api.emitStage(2);
+    await settle();
+    expect(store.bannerAlertId, 'G2');
+  });
+
   test('risk threshold HIGH hides a NOT_MINE MEDIUM alert but never an evacuation order', () async {
     final (api, store) = await started(0, prefs: {'riskThreshold': 'HIGH'});
     api.emitStage(1);
@@ -131,6 +141,27 @@ void main() {
       expect(api.calls, contains('sosPatch:MESSAGE'));
       expect(req.profile!.mobility, contains(Mobility.wheelchair));
       expect(store.prefs.openSos, isNotNull);
+    });
+
+    test('send failure retries by itself with the same clientRequestId', () async {
+      final (api, store) = await started(4);
+      api.failSosCreates = 1;
+      final req = store.sosRequest({});
+      await store.sos.send(req);
+      expect(store.sos.state, isA<SosUnsent>());
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(store.sos.state, isA<SosLive>());
+      expect(api.sosRequests.map((r) => r.clientRequestId).toList(), [req.clientRequestId, req.clientRequestId]);
+    });
+
+    test('RESET forgets the open SOS so a new one can be sent right away', () async {
+      final (api, store) = await started(4);
+      await store.sos.send(store.sosRequest({}));
+      expect(store.sos.state, isA<SosLive>());
+      api.emitStage(0);
+      await settle();
+      expect(store.sos.state, isA<SosIdle>());
+      expect(store.prefs.openSos, isNull);
     });
 
     test('poll 404 means the demo was reset; polling stops', () async {
