@@ -29,6 +29,16 @@ flutter test                                              # 가짜 서버로 도
 LIVE_BASE_URL=http://localhost:3000 flutter test --tags live   # 실제 서버에 붙는 테스트
 ```
 
+## 안드로이드 푸시
+
+1. `app/android/app/google-services.json`은 저장소에 들어 있어요. 따로 받을 것은 없어요. 서버용 `firebase-service-account.json`은 비밀이라 절대 올리지 않아요.
+2. 앱을 설치하고 온보딩을 끝내면 알림 권한을 물어요. 허용해야 푸시가 와요.
+3. 앱을 화면 밖으로 보내거나 화면을 끄고, 서버 제어 화면에서 다음 단계를 눌러요. 알림을 누르면 그 문자가 열려요.
+4. 서버 로그에 `[push] G2 sent=1`이 나오면 Firebase가 받은 거예요.
+
+알림 채널은 `emergency_alerts`(높음, 진동)이고 `MainActivity.kt`에서 만들어요. 아이폰 푸시는 없어요.
+**실제 폰에서는 아직 확인하지 않았어요.**
+
 ## 실제로 하는 것과 시연용인 것
 
 | 실제 | 시연용 |
@@ -36,7 +46,7 @@ LIVE_BASE_URL=http://localhost:3000 flutter test --tags live   # 실제 서버�
 | 서버 상태 조회, socket.io `scenario:update` 받기, 기기 등록 | 재난문자는 서버 시나리오(G0~G5)가 만든 것 |
 | 판정(`/api/judge`), 경로(`/api/route`), AI 상담(`/api/chat`) | 피난처 혼잡도, 도로 상태 |
 | SOS 보내기·3초 조회·설명 추가·취소(`/api/sos`) | 관제는 가상 관제 화면. 실제 119에 신고되지 않아요 |
-| GPS(geolocator), 119 전화 앱 열기(url_launcher) | 새 문자 알림은 앱 안 배너만 (푸시 알림 없음) |
+| GPS(geolocator), 119 전화 앱 열기(url_launcher) | 앱이 켜져 있으면 새 문자를 앱 안 배너로 보여 줌. 안드로이드 푸시는 아래 참고 |
 
 ## 화면과 경로
 

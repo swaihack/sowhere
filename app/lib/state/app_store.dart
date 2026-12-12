@@ -8,6 +8,7 @@ import '../api/contracts.dart';
 import 'location.dart';
 import 'prefs.dart';
 import 'profile.dart';
+import 'push.dart';
 import 'sos_session.dart';
 
 enum MapBackend { kakao, vector }
@@ -70,6 +71,7 @@ class AppStore extends ChangeNotifier {
     required this.prefs,
     required this.locationService,
     required this.platform,
+    this.push,
     MapBackend? mapBackend,
     this.judgeDebounce = const Duration(milliseconds: 500),
     Duration sosPollEvery = const Duration(seconds: 3),
@@ -89,6 +91,9 @@ class AppStore extends ChangeNotifier {
   final SowhereApi api;
   final Prefs prefs;
   final LocationService locationService;
+
+  /// 푸시를 쓸 수 없는 기기면 null
+  final PushService? push;
 
   /// 서버 DeviceRegisterRequest.platform: "android" | "ios"
   final String platform;
@@ -119,6 +124,8 @@ class AppStore extends ChangeNotifier {
   Set<String>? _seenAlertIds;
   Timer? _judgeTimer;
   StreamSubscription<LiveEvent>? _sub;
+  StreamSubscription<String>? _tokenSub;
+  String? _pushToken;
   bool _disposed = false;
 
   /// 화면 글자는 한국어 또는 영어. 중국어·일본어·베트남어는 영어 화면을 써요.
@@ -150,6 +157,23 @@ class AppStore extends ChangeNotifier {
       _loadFailed = true;
       _notify();
     }
+    unawaited(_register());
+    if (onboarded) unawaited(_enablePush());
+  }
+
+  /// 온보딩에서 알림을 설명한 뒤에 권한을 물어요.
+  Future<void> _enablePush() async {
+    final p = push;
+    if (p == null) return;
+    _tokenSub ??= p.tokens.listen(_usePushToken, onError: (_) {});
+    if (await p.enable() case final token?) _usePushToken(token);
+  }
+
+  void _usePushToken(String token) {
+    if (_disposed || token == deviceToken) return;
+    _pushToken = token;
+    deviceToken = token;
+    prefs.deviceToken = token;
     unawaited(_register());
   }
 
@@ -398,7 +422,7 @@ class AppStore extends ChangeNotifier {
     profile = UserProfile.demo;
     location = LocationChoice.fromPersisted(null);
     riskThreshold = _readRisk(null);
-    deviceToken = 'local-${const Uuid().v4()}';
+    deviceToken = _pushToken ?? 'local-${const Uuid().v4()}';
     prefs.deviceToken = deviceToken;
     judge = null;
     lastRoute = null;
@@ -414,6 +438,7 @@ class AppStore extends ChangeNotifier {
     onboarded = true;
     prefs.onboarded = true;
     _notify();
+    unawaited(_enablePush());
   }
 
   void rememberRoute(RouteResponse r) {
@@ -480,6 +505,7 @@ class AppStore extends ChangeNotifier {
     _disposed = true;
     _judgeTimer?.cancel();
     _sub?.cancel();
+    _tokenSub?.cancel();
     sos.dispose();
     super.dispose();
   }

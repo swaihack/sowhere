@@ -4,6 +4,8 @@
 server/secrets/
 *.p8
 google-services.json
+# 안드로이드 앱 설정만 예외로 올린다 (팀 결정, 12월 13일)
+!app/android/app/google-services.json
 GoogleService-Info.plist
 
 # 생성물
