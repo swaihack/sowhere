@@ -36,7 +36,7 @@ async function reserve(wait: boolean, deps: LimiterDeps) {
     const next = Math.max(release, state.cooldownUntil, wait ? state.nextWarmAt : now);
     if (next <= now) {
       state.calls.push(now);
-      if (wait) state.nextWarmAt = now + SPACING_MS;
+      if (wait) state.nextWarmAt = now + Math.min(SPACING_MS, Math.ceil(WINDOW_MS / cap));
       return;
     }
     if (!wait) throw new LimitError("Cerebras call limit reached");
@@ -83,6 +83,8 @@ export const complete: Complete = async (messages, opts) => {
     const client = new Client({ apiKey, baseURL: "https://api.cerebras.ai/v1", maxRetries: 0 });
     const result = await client.chat.completions.create({
       model, messages: request, temperature: 0.2, max_completion_tokens: maxTokens,
+      // Qwen은 기본값이면 생각 과정에 토큰을 다 써서 답이 비어 온다.
+      ...(model.startsWith("qwen") ? { reasoning_effort: "none" as const } : {}),
     }, { signal });
     const content = result.choices[0]?.message.content;
     if (typeof content !== "string" || !content.trim()) throw new Error("Empty Cerebras response");

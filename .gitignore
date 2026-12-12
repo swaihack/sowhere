@@ -9,6 +9,7 @@ GoogleService-Info.plist
 # 생성물
 server/data/summary-cache.json
 server/data/route-choice-cache.json
+server/data/*.tmp
 node_modules/
 .next/
 *.tsbuildinfo

@@ -89,7 +89,7 @@ export async function findRoute(
 
   let picked = cands[0]!;
   let decidedBy: RouteResponse["decidedBy"] = "RULE";
-  let reason = templateReason(picked.facts);
+  let reason = templateReason(picked.facts, cands.map((c) => c.facts));
   if (cands.length > 1) {
     const joints = findJoints(cands.map((c) => ({ ...c.nav })));
     const wait = Math.min(AI_MS, left() - 500);

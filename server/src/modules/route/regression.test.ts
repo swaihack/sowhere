@@ -2,7 +2,7 @@
 // 실행: node --import tsx --test src/modules/route/regression.test.ts
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import type { HazardZone, LatLngTuple, ScenarioState } from "../../contracts";
+import type { HazardZone, LatLngTuple, ScenarioState, Shelter } from "../../contracts";
 import { stateAt } from "../judge/testing/wildfire";
 import { detourPoints, type RouteApi } from "./candidates";
 import { lengthM } from "./geo";
@@ -139,7 +139,7 @@ test("예상과 다른 Kakao 응답은 호출 실패로 처리한다", async () 
 test("AI 문구: 없는 장소, 다른 피난처, 안전 단정은 서버 문구로 바꾼다", () => {
   const [a, b] = stateAt(3).shelters;
   const facts = (shelter: Facts["shelter"]): Facts => ({ shelter, durationMin: 34, distanceM: 25778, congestedM: 0, hazardClearanceM: 900, occupancyPct: 50 });
-  const [other, chosen] = [facts(a!), facts(b!)];
+  const [other, chosen] = [{ ...facts(a!), hazardClearanceM: 500 }, facts(b!)];
   const kept = (ko: string, en = "This road has less traffic.") =>
     checkedReason({ ko, en }, chosen, [other, chosen], [a!, b!]).ko === ko;
   for (const bad of ["안동시청으로 가는 길이에요. 시청 지하로 대피하세요.", "안동병원까지 가는 빠른 길이에요.", "가장 안전한 경로예요.", "가장 안전하게 갈 수 있는 길이에요.", "도산면 행정복지센터까지 가는 길이에요."]) {
@@ -239,4 +239,17 @@ test("정체 구간의 좌표 수가 달라도 구간 가운데에서 옆길을 
   for (const line of [[a, b], [a, off(VENUE, 1850, 0), b], [a, off(VENUE, 2000, 0), b]]) {
     assert.ok(Math.abs(lengthM([first(line), off(VENUE, 2000, 0)]) - 150) < 5, `${line.length}점`);
   }
+});
+
+test("이유: 모든 길이 위험 구역에서 같은 거리면 '가장 멀다'는 AI 문구를 쓰지 않는다", () => {
+  const shelter = { id: "S1", name: "길안중학교", nameEn: "Giran Middle School", lat: 36, lng: 128 } as Shelter;
+  const f = (distanceM: number, durationMin: number, congestedM: number, hazardClearanceM: number) =>
+    ({ shelter, distanceM, durationMin, congestedM, hazardClearanceM, occupancyPct: null });
+  const ai = { ko: "위험 구역에서 가장 먼 길이에요.", en: "It is the farthest from the hazard zone." };
+  const same = [f(7887, 14, 0, 3171), f(7184, 19, 199, 3171)];
+  const shown = checkedReason(ai, same[0]!, same, [shelter]);
+  assert.match(shown.ko, /막히는 길을 피했어요/);
+  assert.match(shown.en, /avoids a shorter but jammed road/);
+  const apart = [f(27902, 34, 0, 1250), f(57218, 71, 0, 460)];
+  assert.deepEqual(checkedReason(ai, apart[0]!, apart, [shelter]), ai);
 });

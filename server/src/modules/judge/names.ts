@@ -7,11 +7,15 @@ const EN: Record<string, string> = {
   묵계리: "Mukgye-ri",
   백자리: "Baekja-ri",
   천지리: "Cheonji-ri",
+  충효로: "Chunghyo-ro",
   도산면: "Dosan-myeon",
   예안면: "Yean-myeon",
   동부리: "Dongbu-ri",
   토계리: "Togye-ri",
 };
+
+/** 본문에 나온 지명의 한글=영어 표. AI가 영어 철자를 지어내지 않게 함께 보낸다. */
+export const placeNamesIn = (text: string): [string, string][] => Object.entries(EN).filter(([ko]) => text.includes(ko));
 
 export const placeNameEn = (ko: string): string => EN[ko] ?? ko;
 

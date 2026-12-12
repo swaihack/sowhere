@@ -15,7 +15,7 @@ export const ARRIVED_M = 50;
 const km = (m: number) => (m / 1000).toFixed(1);
 const distKo = (m: number) => (m >= 1000 ? `${km(m)}km` : `${Math.round(m / 10) * 10}m`);
 
-export function templateReason(f: Facts): LocalizedText {
+export function templateReason(f: Facts, all: Facts[] = []): LocalizedText {
   if (f.distanceM <= ARRIVED_M) {
     return crowd({ ko: `${f.shelter.name}에 도착했어요.`, en: `You have arrived at ${nameEn(f.shelter)}.` }, f);
   }
@@ -28,6 +28,9 @@ export function templateReason(f: Facts): LocalizedText {
   if (f.congestedM >= 100) {
     ko.push("중간에 막히는 구간이 있어요.");
     en.push("Expect some traffic on the way.");
+  } else if (all.some((o) => o.distanceM < f.distanceM && o.durationMin > f.durationMin && o.congestedM >= 100)) {
+    ko.push("더 짧지만 막히는 길을 피했어요.");
+    en.push("It avoids a shorter but jammed road.");
   }
   return crowd({ ko: ko.join(" "), en: en.join(" ") }, f);
 }
@@ -76,7 +79,9 @@ const GENERIC_TARGET = new Set(["피난처", "대피소", "집결지", "목적�
 
 /** AI 문구에 근거 없는 숫자·장소·단정이 있으면 서버 문구로 바꾼다. */
 export function checkedReason(ai: LocalizedText, chosen: Facts, all: Facts[], shelters: Shelter[]): LocalizedText {
-  const fallback = templateReason(chosen);
+  const fallback = templateReason(chosen, all);
+  const near = all.flatMap((f) => (f.hazardClearanceM === null ? [] : [f.hazardClearanceM]));
+  const farthest = chosen.hazardClearanceM !== null && near.some((m) => m < chosen.hazardClearanceM!) && chosen.hazardClearanceM >= Math.max(...near);
   const allowed = numbersOf(all);
   const names = [chosen.shelter.name, chosen.shelter.nameEn];
   const ok = (text: unknown): text is string => {
@@ -84,6 +89,8 @@ export function checkedReason(ai: LocalizedText, chosen: Facts, all: Facts[], sh
     if (/\b[CJ]\d+\b/.test(text)) return false; // 내부 ID
     if (/안전(?!거리)|\bsafe(r|st|ly|ty)?\b/i.test(text)) return false;
     if (/위험하지 않|위험(이|은|도|성이|성은)?\s*(전혀\s*|하나도\s*)?없|(risk|danger|hazard)[- ]free|\bno (risk|danger)\b/i.test(text)) return false;
+    // 모든 길이 똑같이 떨어져 있는데 "가장 멀다"고 하거나, 비교할 수 없다는 군말을 붙이는 경우
+    if (!farthest && near.length > 1 && /위험|hazard|danger/i.test(text) && /멀|먼|비교|제공|far|great|maximi|compar|provided/i.test(text)) return false;
     let rest = text;
     for (const n of names) rest = rest.split(n).join(" ");
     if (shelters.some((s) => rest.includes(s.name) || rest.includes(s.nameEn))) return false;

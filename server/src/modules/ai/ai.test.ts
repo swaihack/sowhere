@@ -111,6 +111,20 @@ test("invalid evidence or destination never replaces review data; missing creden
   assert.deepEqual(unavailable.getAlertAi(alert), { source: "FALLBACK", summary: alert.summaryFallback, extraction: null });
 });
 
+test("an empty extraction cannot enter cache when the reviewed alert has instructions", async (t) => {
+  const { cache } = await memoryAndDisk(t);
+  let calls = 0;
+  const ai = createAlertAnalyzer(cache, async (messages) => {
+    calls++;
+    assert.match(String(messages[0]?.content), /전면 통제.*AVOID_ROAD\/명령/);
+    assert.match(String(messages[0]?.content), /부수적 일반 주의.*별도 지시로 추출하지 마라/);
+    return JSON.stringify({ ...result, instructions: [] });
+  }, quiet);
+  await ai.prewarmAlerts(scenarios);
+  assert.equal(calls, 2);
+  assert.deepEqual(ai.getAlertAi(alert), { source: "AI", summary, extraction: null });
+});
+
 test("route selection persists, bypasses cache on retry and sends only candidate facts", async (t) => {
   const { file, cache } = await memoryAndDisk(t);
   const noisy = {
@@ -122,7 +136,7 @@ test("route selection persists, bypasses cache on retry and sends only candidate
   let calls = 0;
   const choose = createRouteChooser(cache, async (messages, opts) => {
     assert.deepEqual(opts, { maxTokens: 400, timeoutMs: 5000, wait: false });
-    assert.deepEqual(JSON.parse(String(messages[1]?.content)), { mode: input.mode, candidates: input.candidates, joints: input.joints });
+    assert.deepEqual(JSON.parse(String(messages[1]?.content)), { mode: input.mode, candidates: input.candidates.map(({ occupancyPct: _, ...rest }) => rest), joints: input.joints });
     return JSON.stringify({ ...selected, candidateId: ++calls === 1 ? "C2" : "C1" });
   });
   assert.deepEqual(await choose(noisy, { skipCache: false }), selected);
@@ -136,6 +150,27 @@ test("route selection persists, bypasses cache on retry and sends only candidate
   assert.deepEqual(await choose(input, { skipCache: true }), { ...selected, candidateId: "C1" });
   assert.equal(calls, 2);
   await cache.saved;
+});
+
+test("G2 passes the longer, faster, uncongested candidate through selection and cache", async (t) => {
+  const { cache } = await memoryAndDisk(t);
+  // Measured G2 distance, ETA and congestion; other fields are synthetic.
+  const congested = { ...input.candidates[0]!, id: "C3", distanceM: 7184, durationMin: 20, congestedM: 199 };
+  const clear = { ...congested, id: "C1", distanceM: 7887, durationMin: 15, congestedM: 0 };
+  const g2: RouteChoiceInput = { ...input, cacheKey: "wildfire:G2:test", candidates: [congested, clear], joints: [] };
+  let calls = 0;
+  const choice = { ...selected, candidateId: clear.id };
+  const choose = createRouteChooser(cache, async (messages) => {
+    calls++;
+    // 두 후보의 위험 구역 거리와 피난처 여유가 같으므로 보내지 않는다.
+    const sent = ({ hazardClearanceM: _h, occupancyPct: _o, ...rest }: typeof clear) => rest;
+    assert.deepEqual(JSON.parse(String(messages[1]?.content)).candidates, [sent(congested), sent(clear)]);
+    return JSON.stringify(choice);
+  });
+  assert.deepEqual(await choose(g2, { skipCache: false }), choice);
+  await cache.saved;
+  assert.deepEqual(await choose(g2, { skipCache: false }), choice);
+  assert.equal(calls, 1);
 });
 
 test("route refuses unknown candidates and reversed or stale joints; single route skips AI", async (t) => {
