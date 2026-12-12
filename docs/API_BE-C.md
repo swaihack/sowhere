@@ -33,7 +33,7 @@ export async function complete(messages: OpenAI.ChatCompletionMessageParam[], op
 2. 없거나 hash 가 다른 문자만 순서대로 생성. 문자당 AI 1회 호출
 3. 요약과 추출을 따로 검증. 통과한 쪽만 저장
 4. 실패하면 1회 재생성. 그래도 실패하면 요약은 summaryFallback, 추출은 null
-5. 로그: [ai] prewarm 3/5 W3 ok / [ai] prewarm done 5/5 (summary=5 extraction=4)
+5. 로그: [ai] prewarm 3/5 G3 ok / [ai] prewarm done 5/5 (summary=5 extraction=4)
 ```
 서버 시작을 막지 않는다. 문자 5건 기준 약 1~2분.
 
@@ -61,7 +61,7 @@ export async function complete(messages: OpenAI.ChatCompletionMessageParam[], op
 [문자] {text}
 ```
 - 대상에 시·군이 쓰여 있지 않으면 발송 지역을 사용한다.
-- `W4` 의 "토계리는 기존 대피장소를 유지합니다"는 정답 데이터에 별도 지시가 없다. AI가 이를 추가 지시로 뽑으면 불일치로 기록되며, 이런 차이는 실험 E1에서 유형으로 정리한다.
+- `G5` 처럼 대상이 두 곳이고 목적지가 같으면(또는 없으면) 지시 하나로 묶는다. 검수 정답도 같은 기준이다.
 
 ### 3-3. 검증
 | 대상 | 기준 |
@@ -127,13 +127,13 @@ export async function complete(messages: OpenAI.ChatCompletionMessageParam[], op
 - 경로의 목적지 이름은 `state.shelters` 에 있는 것만 사용한다 (요청 값을 그대로 믿지 않음).
 - 실패 시: 대표 카드 요약 + "자세한 내용은 문자 원문을 확인하세요." / "Please check the original alert."
 
-| 질문 (W4, venue) | 기대 요지 |
+| 질문 (G3, 만휴정) | 기대 요지 |
 |---|---|
-| 그래서 이게 무슨 일이야? | 산불이 번지는 중, 동부리 대피장소가 안동체육관으로 바뀜 |
+| 그래서 이게 무슨 일이야? | 산불이 번지는 중, 묵계리 대피장소가 안동체육관으로 바뀜 |
 | 어디로 가야 해? | 안동체육관. 이전 안내는 유효하지 않음 |
-| 아까 안내랑 뭐가 달라? | 도산면 행정복지센터 → 안동체육관 |
+| 아까 안내랑 뭐가 달라? | 길안중학교 → 안동체육관 |
 | 대구는 괜찮아? | 공식 재난문자와 119 안내 확인 |
-| Where should I go? | 같은 내용을 영어로, 장소 한글 병기 |
+| Can I still go to Giran Middle School? (**시연 질문**) | 아니요. 안동체육관으로 바뀜. 영어로, 장소 한글 병기 |
 
 ## 6. 완료 기준 (C-1 ~ C-3)
 - [ ] 서버 시작 3분 안에 5건 중 4건 이상 AI 요약, 추출 결과 표시

@@ -1,4 +1,4 @@
-// 테스트 전용 시나리오. 문자·지시는 PROJECT_PLAN §7-3과 같고,
+// 테스트 전용 시나리오. 시연용 wildfire.json 과 다르다. 리마다 집결지가 갈리는 규칙을 검증하려고 남겨 둔다.
 // 좌표·위험 구역·인원은 규칙 검증을 위해 만든 값이다 (실제 위치 아님).
 import type {
   Alert, AlertView, Instruction, OfficialLevel, Place, Scenario, ScenarioState, Shelter, Stage, Target,

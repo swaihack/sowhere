@@ -2,7 +2,7 @@
 // 정본: docs/API_SPEC.md §7
 import { createHash } from "node:crypto";
 import type {
-  FallbackRoute, LatLngTuple, NavRoute, RouteNoticeCode, RouteRequest, RouteResponse, ScenarioState, Shelter, TravelMode,
+  FallbackRoute, LatLngTuple, NavRoute, RoadCondition, RouteNoticeCode, RouteRequest, RouteResponse, ScenarioState, Shelter, TravelMode,
 } from "../../contracts";
 import { chooseRoute } from "../ai";
 import type { RouteChoice, RouteChoiceInput } from "../ai/types";
@@ -12,7 +12,7 @@ import { getScenarios } from "../scenario";
 import { baseRoutes, backtrackRatio, detourRoutes, fallbackRoutes, kakaoApi, type RouteApi } from "./candidates";
 import { congestion, isFull, occupancyPct, sameRoute } from "./cost";
 import { alternativeShelters, officialPlace, shelterOf } from "./destination";
-import { distM } from "./geo";
+import { distM, overlapRuns } from "./geo";
 import { findJoints, type Joint } from "./joints";
 import { ARRIVED_M, checkedReason, noticeText, templateReason, type Facts } from "./reason";
 import { MAX_WALK_M, inHazard, isSafe } from "./safety";
@@ -197,10 +197,19 @@ async function safeCandidates(
   if (tooFar) return { cands: [], tooFar };
 
   let cands = check(first.routes);
-  if (first.routes.length && cands.length < (mode === "CAR" ? 2 : 1)) {
-    cands = check(await detourRoutes(api, mode, from, to, first.routes, state.hazards), cands);
+  const jams = mode === "CAR" ? sharedJams(cands, state.roadConditions) : [];
+  if (first.routes.length && (jams.length || cands.length < (mode === "CAR" ? 2 : 1))) {
+    cands = check(await detourRoutes(api, mode, from, to, first.routes, state.hazards, jams), cands);
   }
   return { cands, tooFar: false };
+}
+
+/** 안전한 후보가 모두 지나는 정체 구간. 비켜 갈 길이 없으면 고를 것도 없으므로 옆길을 더 찾는다. */
+function sharedJams(cands: Candidate[], conditions: RoadCondition[]): RoadCondition[] {
+  if (!cands.length) return [];
+  return conditions.filter(
+    (c) => c.kind === "CONGESTED" && c.polyline.length >= 2 && cands.every((k) => overlapRuns(k.nav.polyline, c.polyline).length > 0),
+  );
 }
 
 async function askAi(

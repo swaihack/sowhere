@@ -1,6 +1,6 @@
 // 후보 경로 생성. 안동 외곽은 대안 경로를 요청해도 1개만 오는 일이 많아(2026-12-12 실측)
 // 탐색 옵션을 바꿔 보고, 그래도 부족하면 우회 경유지를 넣어 다시 요청한다.
-import type { FallbackRoute, HazardZone, LatLngTuple, TravelMode } from "../../contracts";
+import type { FallbackRoute, HazardZone, LatLngTuple, RoadCondition, TravelMode } from "../../contracts";
 import { distM, projector, resample } from "./geo";
 import { carRoutes, walkRoutes } from "./kakao";
 import { checkHazards, inHazard } from "./safety";
@@ -56,14 +56,15 @@ export function backtrackRatio(line: LatLngTuple[]): number {
 }
 
 const MAX_BACKTRACK = 0.1;
+const JAM_OFFSETS_M = [150, 300, 500];
 const MAX_WALK_DETOURS = 4; // 도보 길찾기는 무료 호출량이 하루 1,000건
 
 /**
  * 우회 경유지 후보. 실제 도로는 길찾기 API가 찾는다.
- * 1) 길을 막은 위험 구역의 양옆  2) 출발지~목적지 직선의 양옆
+ * 1) 길을 막은 위험 구역의 양옆  2) 막히는 구간의 양옆 (자동차)  3) 출발지~목적지 직선의 양옆
  */
 export function detourPoints(
-  from: LatLngTuple, to: LatLngTuple, mode: TravelMode, blocking: HazardZone[],
+  from: LatLngTuple, to: LatLngTuple, mode: TravelMode, blocking: HazardZone[], jams: RoadCondition[] = [],
 ): LatLngTuple[] {
   const len = distM(from, to);
   if (len === 0) return [];
@@ -77,6 +78,15 @@ export function detourPoints(
       for (const side of [d, -d]) out.push(shift(h.center, (-v.y / len) * side, (v.x / len) * side));
     }
   }
+  for (const { polyline } of mode === "CAR" ? jams.slice(0, 1) : []) {
+    const along = projector(polyline[0]!)(polyline.at(-1)!);
+    const size = Math.hypot(along.x, along.y);
+    const middle = polyline[Math.floor(polyline.length / 2)]!;
+    if (size === 0) continue;
+    for (const offset of JAM_OFFSETS_M) {
+      for (const side of [offset, -offset]) out.push(shift(middle, (-along.y / size) * side, (along.x / size) * side));
+    }
+  }
   for (const f of mode === "CAR" ? [0.35, 0.6] : [0.5]) {
     for (const side of mode === "CAR" ? [-0.5, 0.5] : [-0.5, -0.25, 0.25, 0.5]) out.push(shift(from, v.x * f - v.y * side, v.y * f + v.x * side));
   }
@@ -86,11 +96,11 @@ export function detourPoints(
 
 export async function detourRoutes(
   api: RouteApi, mode: TravelMode, from: LatLngTuple, to: LatLngTuple, known: RawRoute[],
-  hazards: HazardZone[],
+  hazards: HazardZone[], jams: RoadCondition[] = [],
 ): Promise<RawRoute[]> {
   const blocking = hazards.filter((h) => known.some((k) => !checkHazards([from, ...k.polyline, to], [h]).ok));
   const results = await Promise.all(
-    detourPoints(from, to, mode, blocking).map((p) => (mode === "CAR" ? api.car(from, to, { via: [p] }) : api.walk(from, to, { via: [p] }))),
+    detourPoints(from, to, mode, blocking, jams).map((p) => (mode === "CAR" ? api.car(from, to, { via: [p] }) : api.walk(from, to, { via: [p] }))),
   );
   const best = Math.min(...known.map((k) => k.durationSec));
   return merge(results).routes.filter(

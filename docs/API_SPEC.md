@@ -84,13 +84,13 @@ export const ACTIONABLE: Action[] = ["EVACUATE", "GATHER", "STAY_INDOOR", "AVOID
 
 export interface Region {
   sigungu: string | null;   // "안동시". 위치 확인 불가면 null
-  eupmyeon: string | null;  // "도산면"
-  ri: string | null;        // "동부리"
+  eupmyeon: string | null;  // "길안면"
+  ri: string | null;        // "묵계리"
 }
 
 export interface Place {
   id: string;               // "S1"
-  name: string;             // "도산면 행정복지센터"
+  name: string;             // "길안중학교"
   nameEn: string;
   address: string;
   lat: number;
@@ -106,7 +106,7 @@ export interface Shelter extends Place {
 }
 
 export interface Preset {
-  id: string;               // "venue" | "seowon"
+  id: string;               // "manhyujeong"
   name: string;
   nameEn: string;
   lat: number;
@@ -131,7 +131,7 @@ export interface RoadControl {   // 공식 문자에 적힌 통제
 // ----- 단계별 상황 (시연용 가상 값. 실제 관측값과 섞지 않는다) -----
 
 export interface HazardZone {
-  id: string;               // "HZ-W3-1"
+  id: string;               // "HZ-G3-1"
   kind: "FIRE";             // 두 번째 재난이 정해지면 추가
   name: LocalizedText;
   center: LatLngTuple;
@@ -141,7 +141,7 @@ export interface HazardZone {
 }
 
 export interface RoadCondition {
-  id: string;               // "RD-W4-1"
+  id: string;               // "RD-G4-1"
   name: LocalizedText;
   kind: "CLOSED" | "CONGESTED";
   polyline: LatLngTuple[];
@@ -156,7 +156,7 @@ export interface Occupancy {
 }
 
 export interface Instruction {
-  id: string;               // "W3-1"
+  id: string;               // "G3-1"
   targets: Target[];
   targetGroups: string[];
   action: Action;
@@ -168,7 +168,7 @@ export interface Instruction {
 }
 
 export interface Alert {
-  id: string;               // "W3"
+  id: string;               // "G3"
   sender: string;
   recipientSigungu: string[]; // 문자가 발송된 시·군. ["안동시"]
   officialLevel: OfficialLevel;
@@ -469,7 +469,7 @@ export interface ApiError {
 - 오류: 400 `token` 빈 문자열, `platform`·`lang`·`riskThreshold` 허용값 아님, 없는 `usePreset`
 
 ```json
-{ "token": "fcm-token", "platform": "android", "lang": "en", "riskThreshold": "MEDIUM", "usePreset": "venue" }
+{ "token": "fcm-token", "platform": "android", "lang": "en", "riskThreshold": "MEDIUM", "usePreset": "manhyujeong" }
 ```
 
 ### 3-4. `POST /api/judge` (BE-B)
@@ -478,12 +478,12 @@ export interface ApiError {
 - 오류: 400 없는 `usePreset`, 위치 값 누락·숫자 아님
 
 ```json
-// W4 발령 후 {"usePreset":"venue"} 응답 일부
-{ "stateVersion": 4, "basePresetId": "venue", "primaryAlertId": "W4",
-  "region": { "sigungu": "안동시", "eupmyeon": "도산면", "ri": "동부리", "source": "PRESET" },
+// G3 발령 후 {"usePreset":"manhyujeong"} 응답 일부
+{ "stateVersion": 3, "basePresetId": "manhyujeong", "primaryAlertId": "G3",
+  "region": { "sigungu": "안동시", "eupmyeon": "길안면", "ri": "묵계리", "source": "PRESET" },
   "cards": [
-    { "alertId": "W4", "badge": "NOW", "riskLevel": "HIGH", "verdict": "TARGET", "instructionId": "W4-1",
-      "reason": { "ko": "도산면 동부리 대상 · 현재 위치 도산면 동부리", "en": "For Dosan-myeon Dongbu-ri · You are in Dosan-myeon Dongbu-ri" } }
+    { "alertId": "G3", "badge": "NOW", "riskLevel": "HIGH", "verdict": "TARGET", "instructionId": "G3-1",
+      "reason": { "ko": "길안면 묵계리 대상 · 현재 위치 길안면 묵계리", "en": "For Giran-myeon Mukgye-ri · You are in Giran-myeon Mukgye-ri" } }
   ] }
 ```
 
@@ -494,13 +494,13 @@ export interface ApiError {
 - 전체 제한 시간 12초. 넘으면 그때까지의 규칙 결과를 반환한다.
 
 ```json
-// 요청
-{ "usePreset": "venue", "mode": "WALK" }
-// 응답 예 (값은 형태 설명용)
-{ "status": "OK", "mode": "WALK", "isAlternative": true, "decidedBy": "AI",
-  "official": { "id": "S2", "name": "안동체육관" },
-  "destination": { "id": "S3", "name": "한국문화테마파크" },
-  "notices": [{ "code": "WALK_TOO_FAR", "text": { "ko": "공식 집결지 안동체육관은 걸어서 가기 어려워요. 공식 집결지가 아닌 대안을 안내해요.", "en": "The official shelter is too far to walk. This is an alternative, not the official shelter." } }] }
+// G4 요청
+{ "usePreset": "manhyujeong", "mode": "CAR" }
+// 응답 예 (일부)
+{ "status": "NO_SAFE_ROUTE", "mode": "CAR", "isAlternative": false, "decidedBy": "RULE",
+  "official": { "id": "S2", "name": "안동체육관" }, "destination": null, "route": null, "others": [],
+  "notices": [{ "code": "OFFICIAL_UNREACHABLE", "text": { "ko": "공식 집결지 안동체육관까지 위험 구역을 피해 가는 길을 찾지 못했어요.", "en": "No route to the official shelter, Andong Gymnasium (안동체육관), avoids the danger zone." } },
+              { "code": "NO_SAFE_ROUTE", "text": { "ko": "위험 구역을 피해 가는 길을 찾지 못했어요. 119에 전화하고 공식 안내를 따르세요.", "en": "No route avoiding the danger zone was found. Call 119 and follow official instructions." } }] }
 ```
 
 ### 3-6. `POST /api/chat` (BE-C)
@@ -565,7 +565,7 @@ export interface ApiError {
 | 필드 | 값 |
 |---|---|
 | `notification.title` | ko `[시연][{officialLevel}] {sender}` / en `[DEMO][{level}] {sender}` |
-| `notification.body` | ko: 원문에서 앞의 `[시연] ` 을 뺀 문자열 / en: `summary.en`. 100자 초과 시 100자 + `…` |
+| `notification.body` | ko: 원문에서 앞의 `[시연] ` 을 뺀 문자열 / en: `summary.en`. ko 100자, en 200자를 넘으면 자르고 `…` 를 붙인다 |
 | `data` | `type: "ALERT"`, `scenarioId`, `alertId`, `version`, `badge`, `riskLevel` (모두 문자열) |
 | `android` | `priority: "high"`, `notification: { channelId: "emergency_alerts", sound: "default" }` |
 | `apns` | `headers["apns-priority"]: "10"`, `payload.aps: { sound: "default", "interruption-level": "time-sensitive" }` |
@@ -625,7 +625,7 @@ export interface ApiError {
 | `INFO` | `{대상} 안내 · 현재 위치 {현재}` | `Notice for {target} · You are in {here}` |
 | `PAST` | `{발신} {시:분} 문자로 바뀐 이전 안내` | `Replaced by the {HH:mm} alert` |
 
-- `PAST` 의 문자는 대표 지시의 `supersededByAlertId` 로 찾는다. 사용자에게 내부 ID(`W4`)를 보여 주지 않는다.
+- `PAST` 의 문자는 대표 지시의 `supersededByAlertId` 로 찾는다. 사용자에게 내부 ID(`G4`)를 보여 주지 않는다.
 - 영어 지명은 시나리오에 쓰는 지명만 고정 표로 둔다 (`modules/judge/names.ts`). 표에 없으면 한글 그대로 쓴다.
 
 ### 6-5. 위험도 (`riskOf(alert, badge, region)`)
@@ -672,12 +672,12 @@ AI가 정하지 않는다. 공식 긴급단계는 바꾸지 않고 따로 표시
 ### 7-2. 후보 경로 생성
 | 이동수단 | 기본 호출 (목적지당) | 우회 탐색 조건 | 우회 탐색 추가 호출 |
 |---|---|---|---|
-| `CAR` | Kakao Mobility `GET /v1/directions` 3회: `RECOMMEND`(`alternatives=true`), `DISTANCE`, `MAIN_ROAD` | §7-3을 통과한 후보가 2개 미만 | 최대 24회 |
+| `CAR` | Kakao Mobility `GET /v1/directions` 3회: `RECOMMEND`(`alternatives=true`), `DISTANCE`, `MAIN_ROAD` | §7-3을 통과한 후보가 2개 미만이거나, 모두 같은 가상 정체 구간을 지남 | 최대 30회 |
 | `WALK` | Kakao Map `GET /v2/routing/walk` 3회: `route_mode` 3종 | §7-3을 통과한 후보가 없음 | 최대 4회 |
 
 - 거의 같은 경로는 하나로 합친다. 안전한 길이 위험한 길에 합쳐지지 않도록 **§7-3 검사 뒤에** 합친다.
 - 출발지가 피난처에서 50m 이내면 길찾기를 호출하지 않고 "도착"으로 안내한다 (`source = "FALLBACK"`).
-- 우회 탐색: 도산면은 대안 경로를 요청해도 1개만 오는 일이 많다. 길을 막은 위험 구역의 양옆과, 출발지~목적지 직선의 양옆을 경유지로 하나씩 넣어 다시 호출한다. 결과도 §7-3 검사를 거친다.
+- 우회 탐색: 안동 외곽은 대안 경로를 요청해도 1개만 오는 일이 많다. 길을 막은 위험 구역의 양옆, 모든 후보가 지나는 정체 구간의 양옆(자동차만, 150·300·500m), 출발지~목적지 직선의 양옆을 경유지로 하나씩 넣어 다시 호출한다. 결과도 §7-3 검사를 거친다.
 - 우회 결과 중 이미 지난 길을 10% 넘게 다시 지나거나, 기본 후보 중 가장 빠른 시간의 3배 + 10분을 넘는 경로는 버린다.
 - 도보는 직선거리가 5,000m를 넘으면 호출하지 않고 `WALK_TOO_FAR` 로 처리한다.
 - 호출 타임아웃 3초. 한 요청에서 목적지별 호출은 병렬로 한다.
@@ -837,10 +837,10 @@ export type RouteChoice =
 |---|---|
 | `registerDevice` / `countDevices` | 1 / 0 |
 | `sendAlertPush` | `{ sent: 0, failed: 0, skipped: 0 }` |
-| `resolveRegion` | 동부리, `source: "PRESET"`, `basePresetId: "venue"` |
+| `resolveRegion` | 묵계리, `source: "PRESET"`, `basePresetId: "manhyujeong"` |
 | `judge`, `judgeRegion` | 위 위치, `cards: []`, `primaryAlertId: null` |
 | `verdictOfTargets` | `"NOT_TARGET"` |
-| `findRoute` | `data/fixtures/route-venue-W4-CAR.json` 내용 |
+| `findRoute` | `data/fixtures/route-G3-CAR.json` 내용 |
 | `getAlertAi` | `summaryFallback`, `source: "FALLBACK"`, `extraction: null` |
 | `prewarmAlerts` | 즉시 resolve |
 | `chat` | `{ reply: "(스텁) AI 상담 준비 중", source: "FALLBACK", referencedAlertIds: [] }` |

@@ -28,7 +28,7 @@ src/app/api/routes/route.ts          POST   (이후 BE-B)
 src/app/api/chat/route.ts            POST   (이후 BE-C)
 src/app/api/extract/route.ts         POST   (이후 BE-C)
 ```
-목업: `fixtures/state-wildfire-W4.json`, `judge-venue-W4.json`, `route-venue-W4-CAR.json`, `route-venue-W4-WALK.json`(대안 피난처), `sos-sample.json`
+목업: `fixtures/state-wildfire-G3.json`, `judge-G3.json`, `route-G3-CAR.json`, `route-G4-CAR.json`(길 없음), `sos-sample.json`
 
 ### 2-2. 패키지
 `next`, `react`, `react-dom`, `socket.io`, `firebase-admin`, `openai`, 개발용 `typescript`, `tsx`, `@types/node`
@@ -89,7 +89,7 @@ app.prepare().then(() => {
 4. stageIndex, nextStageLabel, version += 1, updatedAt
 5. io.emit("scenario:update", getState())
 6. stage.push 면 push = await sendAlertPush(alertView, getState())
-7. 로그: [control] NEXT wildfire → W4 (sent=3 failed=0 skipped=1)
+7. 로그: [control] NEXT wildfire → G4 (sent=3 failed=0 skipped=1)
 ```
 - control 요청은 Promise 체인으로 하나씩 처리한다.
 - `RESET`·`START` 는 `resetSos()` 를 호출한다. `RESET` 은 `version` 을 0으로 되돌리지 않고 1 늘린다 (앱이 변경을 알아채야 함).
@@ -118,20 +118,13 @@ app.prepare().then(() => {
 
 ## 5. A-3 데이터
 
-1. Preset 2개, 피난처 좌표·영문 이름 입력
-2. **행안부 수용시설** 조회 → 안동시로 거른 뒤 이름·주소·좌표·수용 인원 정리. 도산면·예안면 근처 2~4곳을 `S5…` 로 추가. S1·S2·S3이 목록에 있는지 확인해 `registered` 를 정한다. 없으면 사람에게 알린다.
-3. 단계별 위험 구역·도로·인원을 PROJECT_PLAN §7-4 의도에 맞게 작성. **W3·W4는 BE-B가 받은 실제 자동차 후보를 지도에 겹쳐 본 뒤** 놓는다. 후보가 하나뿐이면 사람에게 알린다. 도로 선은 실제 경로 응답의 좌표를 잘라 쓰면 정확하다.
-4. 저장 경로(`fallbackRoutes`): `R1` venue→S1 차, `R2` seowon→S1 차, `R3` venue→S2 차, `R4` venue→가까운 등록 피난처 도보. 자동차는 Kakao Mobility 문서의 이용 조건을 확인하고, 문제가 있으면 지도에서 직접 찍어 만든다.
-5. `summaryFallback` 은 한국어·영어 모두 작성
-6. 검증 스크립트 `scripts/validate-scenarios.ts`
-   - 모든 `supersedes` id 존재, 모든 `evidence` 가 `text` 의 부분 문자열, 좌표 0 없음, 위도 33~39·경도 124~132 범위
-   - 모든 `destination.id` 가 `shelters` 에 있고 이름·좌표가 같음
-   - 모든 `occupancies.placeId`, `fallbackRoutes` 의 `presetId`·`placeId` 가 존재
-   - 실제 API로 받은 W3 venue→S1 자동차 후보 중 1개 이상 통과, 1개 이상 제외 (`--live` 옵션, 호출 1회)
-   - 대안 후보 `registered = true` 인 곳이 1곳 이상
-   - W4에서 S1과 저장 경로 `R2` 가 위험 구역+안전거리 밖
-   - 저장 경로가 사용되는 단계에서 안전 검사를 통과
-7. 완료 후 BE-B·FE에 "좌표 확정" 공지
+`data/scenarios/wildfire.json` 은 **BE-B가 작성해 올렸다** (팀 결정, 2026-12-12). BE-A는 새로 만들지 말고 읽어서 쓴다.
+
+1. `getScenarios()` 가 이 파일을 읽게 한다. 값을 바꿔야 하면 BE-B에게 알린다.
+2. 피난처를 추가하지 않는다. 추가하면 G4에서 길이 생겨 고립 장면이 깨질 수 있다.
+3. **행안부 수용시설**에서 길안중학교와 안동체육관이 등록되어 있는지 확인해 BE-B에게 알린다. 확인 전까지 `registered = false`, 수용 인원은 가상 값이다.
+4. 저장 경로는 OpenStreetMap 도로 데이터로 만들었다. 화면이나 포스터에 "© OpenStreetMap contributors"를 표시한다.
+5. 검증은 `node --import tsx --test src/modules/route/wildfire.test.ts` 로 한다.
 
 ## 6. A-4 제어 페이지
 PROJECT_PLAN §9-1. 문자·추출 결과도 `textContent` 로 표시한다. 푸시 결과는 발송·실패·**설정으로 제외**를 나눠 보여 준다.
@@ -142,12 +135,12 @@ export T=<CONTROL_TOKEN>; B=localhost:3000/api; J='content-type: application/jso
 curl -s -X POST $B/control -H "$J" -H "x-control-token: $T" -d '{"action":"START","scenarioId":"wildfire"}' | jq '.state.alerts[0].id, .push'
 curl -s -X POST $B/control -H "$J" -H "x-control-token: wrong" -d '{"action":"RESET"}' -o /dev/null -w '%{http_code}\n'   # 401
 # SOS: 같은 요청을 두 번 보내도 id가 같아야 한다
-for i in 1 2; do curl -s -X POST $B/sos -H "$J" -d '{"clientRequestId":"test-1","lang":"ko","usePreset":"venue","profile":{"mobility":["WHEELCHAIR"]}}' | jq -r '.sos.id'; done
+for i in 1 2; do curl -s -X POST $B/sos -H "$J" -d '{"clientRequestId":"test-1","lang":"ko","usePreset":"manhyujeong","profile":{"mobility":["WHEELCHAIR"]}}' | jq -r '.sos.id'; done
 curl -s $B/control/sos -H "x-control-token: $T" | jq '.items[] | {id, status, nearestAgencies}'
 ```
 
 ## 8. 완료 기준
-- [ ] W1~W5 발령, PAST/PARTIAL이 PROJECT_PLAN §7-6과 일치, 마지막 이후 `NEXT` 409
+- [ ] G1~G5 발령, PAST/PARTIAL이 PROJECT_PLAN §7-6과 일치, 마지막 이후 `NEXT` 409
 - [ ] SOS: 생성·재전송·설명·취소·확인·출동·종료, 잘못된 키 401, 종료 후 변경 409
 - [ ] 토큰 없는 소켓에 `sos:update` 가 오지 않음
 - [ ] 위치 없는 SOS도 접수됨
