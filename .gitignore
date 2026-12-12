@@ -1,0 +1,23 @@
+# 비밀 정보
+.env*
+!.env.example
+server/secrets/
+*.p8
+google-services.json
+GoogleService-Info.plist
+
+# 생성물
+server/data/summary-cache.json
+node_modules/
+.next/
+*.tsbuildinfo
+__pycache__/
+.venv/
+
+# 원본 재난문자 CSV
+행정안전부_재난문자*.csv
+
+# 기타
+.DS_Store
+.idea/
+*.log
