@@ -6,6 +6,7 @@ import { stateAt } from "../judge/testing/wildfire";
 import type { Message } from "./cerebras";
 import { createChat } from "./chat";
 import { createExtractor } from "./extract";
+import { verdictOf } from "../judge/rules";
 
 const scenario = wildfire as unknown as Scenario;
 const region = scenario.presets[0]!.region;
@@ -90,4 +91,26 @@ test("즉석 추출: 면 없이 리만 쓴 문자도 읽고, 같은 이름의 �
   assert.deepEqual(await verdict(region), ["MAYBE"]);
   assert.deepEqual(await verdict({ ...region, ri: "백자리" }), ["NOT_TARGET"]);
   assert.deepEqual(await verdict({ ...region, ri: null }), ["UNKNOWN"]);
+});
+
+test("즉석 추출: 면·리를 빼고 쓴 지명도 그 지역 주민을 대상 아님으로 만들지 않는다", async () => {
+  const body = "(대피명령 발령) 일직, 남후, 수상 방향으로 진행중입니다. 주민들께서는 즉시 대피하시기 바랍니다.";
+  const extract = (targets: unknown[], text = body) => createExtractor(async () => JSON.stringify({
+    isCorrection: false,
+    instructions: [{ targets, targetGroups: [], action: "EVACUATE", mode: "명령", destinationName: null, destinationVague: true, evidence: "대피" }],
+  }))(text, null);
+  const t = (eupmyeon: string | null, ri: string | null, riNumbered = false) => ({ sigungu: "안동시", eupmyeon, ri, riNumbered });
+  const verdict = async (target: unknown, where: Partial<typeof region>) => {
+    const { extraction } = await extract([target]);
+    return verdictOf(extraction!.instructions[0]!.targets, { ...region, ...where });
+  };
+  assert.equal(await verdict(t(null, "남후"), { eupmyeon: "남후면", ri: "고상리" }), "TARGET");
+  assert.equal(await verdict(t("남후", null), { eupmyeon: "남후면", ri: "고상리" }), "TARGET");
+  assert.equal(await verdict(t(null, "수상"), { eupmyeon: "수상동", ri: null }), "TARGET");
+  assert.equal(await verdict(t("임동면", "갈전", true), { eupmyeon: "임동면", ri: "갈전리" }), "MAYBE");
+  assert.equal(await verdict(t("길안면", "현하1리"), { eupmyeon: "길안면", ri: "현하리" }), "MAYBE");
+  assert.equal(await verdict(t("신도시", null), { eupmyeon: "풍천면", ri: "갈전리" }), "UNKNOWN");
+  assert.equal(await verdict(t("길안면", "저우리마을"), { eupmyeon: "길안면", ri: "묵계리" }), "UNKNOWN");
+  assert.equal(await verdict(t("길안면", "저우리마을"), { eupmyeon: "도산면", ri: "동부리" }), "NOT_TARGET");
+  assert.equal((await extract([t("금성면", "개일리", true)], "대피장소 변경합니다. 대피")).extraction?.isCorrection, true);
 });

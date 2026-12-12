@@ -5,7 +5,7 @@ import type {
 import { ConfigurationError, LimitError, type Complete } from "./cerebras";
 import type { JsonCache } from "./state";
 import { isObject, nonEmpty, parseJson, textWithin } from "./validation";
-import { placeNamesIn } from "../judge/names";
+import { normalizePlace, placeNamesIn } from "../judge/names";
 import prompt from "./alert-prompt.json";
 
 export const PROMPT_VERSION = prompt.version;
@@ -34,10 +34,7 @@ function target(value: unknown): Target | null {
   const { sigungu, eupmyeon, ri, riNumbered } = value;
   if (!nonEmpty(sigungu) || !(eupmyeon === null || nonEmpty(eupmyeon)) || !(ri === null || nonEmpty(ri)) ||
       typeof riNumbered !== "boolean" || (riNumbered && ri === null)) return null;
-  // 모델이 "업1리"를 그대로 남기면 업리 주민이 "대상 아님"이 된다. 번호를 떼고 표시만 남긴다.
-  const name = ri?.trim() ?? null;
-  const plain = name?.replace(/\s*\d+리$/, "리") ?? null;
-  return { sigungu: sigungu.trim(), eupmyeon: eupmyeon?.trim() ?? null, ri: plain, riNumbered: riNumbered || plain !== name };
+  return { sigungu: sigungu.trim(), ...normalizePlace(eupmyeon?.trim() ?? null, ri?.trim() ?? null, riNumbered) };
 }
 
 function instruction(value: unknown, text: string): ExtractedInstruction | null {
@@ -77,7 +74,8 @@ export function parseExtraction(value: unknown, text: string): Pick<Extraction, 
     if (!result) return null;
     instructions.push(result);
   }
-  return { instructions, isCorrection: value.isCorrection };
+  // "대피장소 변경합니다"를 놓친 적이 있어(E1) 낱말로 한 번 더 확인한다.
+  return { instructions, isCorrection: value.isCorrection || /정정|변경/.test(text) };
 }
 
 function validateExtraction(value: unknown, alert: Alert): Extraction | null {

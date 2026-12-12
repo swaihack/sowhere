@@ -70,7 +70,8 @@ def score(path: Path) -> None:
     text += (f'\n## 방법\n\n- 대피·집결·정정 단어가 있는 문자에서 무작위 {SIZE}건(시드 {SEED})을 뽑고, 사람이 AI 답을 보지 않고 {len(done)}건의 정답을 썼다.\n'
              f'- 추출 코드를 고칠 때 본 문자 {len(DEVELOPMENT)}건은 표본에서 뺐다.\n'
              '- 대상은 읍·면·리만 비교했고 시·군은 비교하지 않았다. 목적지 뒤 괄호 속 주소는 양쪽 모두에서 빼고 비교했다.\n'
-             f'- 서비스와 같은 프롬프트(`{first["prompt"]}`), 모델(`{first["model"]}`), 검증 코드로 1건씩 추출했다.\n')
+             f'- 서비스와 같은 프롬프트(`{first["prompt"]}`), 모델(`{first["model"]}`), 검증 코드로 1건씩 추출했다.\n'
+             '- 채점한 AI 답은 검수 전에 저장한 것이다. 검수 뒤에 고친 지명·정정 처리는 이 점수에 반영하지 않았다.\n')
     (ROOT / 'out/e1.md').write_text(text, encoding='utf-8')
     (ROOT / 'data/review_answers.json').write_text(json.dumps([a for a in json.loads(raw) if a['msg_id'] in done], ensure_ascii=False, indent=1), encoding='utf-8')
     print(text)

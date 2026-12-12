@@ -10,6 +10,10 @@ const VERDICT_RANK: Record<Verdict, number> = { NOT_TARGET: 0, UNKNOWN: 1, MAYBE
 function verdictOfOne(t: Target, r: Region): Verdict {
   if (r.sigungu === null) return "UNKNOWN";
   if (!r.sigungu.startsWith(t.sigungu)) return "NOT_TARGET";
+  // "신도시", "구하령마을"처럼 행정구역이 아닌 이름은 비교할 수 없다. "대상 아님"으로 단정하지 않는다.
+  const vagueTown = t.eupmyeon !== null && !/[읍면동]$/.test(t.eupmyeon);
+  const vagueRi = t.ri !== null && !t.ri.endsWith("리");
+  if (vagueTown || (vagueRi && (t.eupmyeon === null || r.eupmyeon === null || r.eupmyeon === t.eupmyeon))) return "UNKNOWN";
   if (t.eupmyeon === null && t.ri !== null) {
     // "백자리 주민은"처럼 리만 쓴 문자. 같은 이름의 리가 다른 면에 있을 수 있어 확정하지 않는다.
     if (r.ri === null) return "UNKNOWN";

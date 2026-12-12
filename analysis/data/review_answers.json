@@ -1,0 +1,1136 @@
+[
+ {
+  "msg_id": "231369",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "안평면",
+      "ri": "괴산리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "신동마을회관",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231378",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "안평면",
+      "ri": "괴산리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "안평면사무소",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231625",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "점곡면",
+      "ri": "윤암리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "점곡체육관",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231634",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남선면",
+      "ri": "신흥리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남선면",
+      "ri": "도로리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "남선초등학교 체육관",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231674",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "옥산면",
+      "ri": "실업리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "의성고등학교 실내체육관",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231675",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": "현하리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "길안초",
+    "destinationVague": false
+   },
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": "현하리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "갈안중",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231679",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "안평면",
+      "ri": "창길리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "안평초등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231781",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": "백자리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": "금곡리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "길안초등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231811",
+  "isCorrection": true,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "비안면",
+      "ri": "자락리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "비안면",
+      "ri": "산제리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "비안만세센터",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231819",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "단촌면",
+      "ri": "방하리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "의성초등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231847",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍천면",
+      "ri": "어담리",
+      "riNumbered": true
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍천면",
+      "ri": "어담리",
+      "riNumbered": true
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍천면",
+      "ri": "금계리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "신성초등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231880",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "비안면",
+      "ri": "자락리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "비안면",
+      "ri": "산제리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "비안만세센터",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231895",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남후면",
+      "ri": "고상리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "하아그린파크",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231907",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "파천면",
+      "ri": "덕천리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "파천면",
+      "ri": "신흥리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "안덕면",
+      "ri": "지소리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "안덕면",
+      "ri": "노래리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "소노벨 청송",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231911",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "231918",
+  "isCorrection": true,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "권고",
+    "destinationName": null,
+    "destinationVague": true
+   },
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "STAY_INDOOR",
+    "mode": "권고",
+    "destinationName": null,
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231929",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "길안중학교",
+    "destinationVague": false
+   },
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "청송 현서방면",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231946",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "일직",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남후",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍천",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍산",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "수상",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "수하",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "정상",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "정하",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "231952",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "STAY_INDOOR",
+    "mode": "권고",
+    "destinationName": null,
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "231994",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "석보면",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "권고",
+    "destinationName": "군민회관",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232009",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "안동대학교 주변",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232019",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "석보면",
+      "ri": "지경리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "석보면",
+      "ri": "원리리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "영양군민회관",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232024",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "영양읍",
+      "ri": "전곡리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "영양읍",
+      "ri": "현리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "권고",
+    "destinationName": "영양초등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232026",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "영덕군",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232039",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "금성면",
+      "ri": "개일리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "개일2경로당",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232043",
+  "isCorrection": true,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "의성군",
+      "eupmyeon": "금성면",
+      "ri": "개일리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "금성면문화센터",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232050",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "석보면",
+      "ri": "소계리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "석보면",
+      "ri": "홍계리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "석보면",
+      "ri": "옥계리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "영양읍",
+      "ri": "양구리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "영양읍",
+      "ri": "무창리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "영양초등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232061",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "영양군",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "STAY_INDOOR",
+    "mode": "권고",
+    "destinationName": null,
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232147",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "입암면",
+      "ri": "흥구리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "입암면",
+      "ri": "교리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "입암면",
+      "ri": "방전리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "입암면",
+      "ri": "산해리",
+      "riNumbered": true
+     },
+     {
+      "sigungu": "영양군",
+      "eupmyeon": "입암면",
+      "ri": "산해리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "권고",
+    "destinationName": "영양중고등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232154",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "파천면",
+      "ri": "신흥리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "안덕면",
+      "ri": "지소리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "안덕면",
+      "ri": "노래리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232168",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232187",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": null,
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "권고",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232194",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "부남면",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "청송여자고등학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232201",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "길안중학교",
+    "destinationVague": false
+   }
+  ]
+ },
+ {
+  "msg_id": "232206",
+  "isCorrection": true,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "안덕면",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "부남면",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "현동면",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "현서면",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232239",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍천면",
+      "ri": null,
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍산읍",
+      "ri": null,
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232258",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "임동면",
+      "ri": "갈전리",
+      "riNumbered": true
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "임동면",
+      "ri": "갈전리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232315",
+  "isCorrection": true,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍천",
+      "ri": "어담리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "풍천",
+      "ri": "인금리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남후",
+      "ri": "상아리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남후",
+      "ri": "검암리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남후",
+      "ri": "무릉리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "남선",
+      "ri": "원림리",
+      "riNumbered": false
+     },
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "임동",
+      "ri": "갈전리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232328",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "주왕산면",
+      "ri": "상의리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "상의리경로당",
+    "destinationVague": false
+   },
+   {
+    "targets": [
+     {
+      "sigungu": "청송군",
+      "eupmyeon": "주왕산면",
+      "ri": "상의리",
+      "riNumbered": false
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": null,
+    "destinationVague": true
+   }
+  ]
+ },
+ {
+  "msg_id": "232348",
+  "isCorrection": false,
+  "instructions": [
+   {
+    "targets": [
+     {
+      "sigungu": "안동시",
+      "eupmyeon": "길안면",
+      "ri": "송사리",
+      "riNumbered": true
+     }
+    ],
+    "targetGroups": [],
+    "action": "EVACUATE",
+    "mode": "명령",
+    "destinationName": "길안중학교",
+    "destinationVague": false
+   }
+  ]
+ }
+]
