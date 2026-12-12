@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "803999485404",
+    "project_id": "sowhere-e6020",
+    "storage_bucket": "sowhere-e6020.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:803999485404:android:d4bf385ebf0b4a770ad319",
+        "android_client_info": {
+          "package_name": "kr.swaihack.sowhere"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD455pX9o0Ng6EZfJiIv_Wf87s2CGtpWes"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

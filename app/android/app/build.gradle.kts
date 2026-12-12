@@ -4,7 +4,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// 푸시 설정 파일은 깃에 없어요. 없으면 푸시 없이 빌드돼요.
+// 푸시 설정 파일이 없으면 푸시 없이 빌드돼요.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }

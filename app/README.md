@@ -31,7 +31,7 @@ LIVE_BASE_URL=http://localhost:3000 flutter test --tags live   # 실제 서버�
 
 ## 안드로이드 푸시
 
-1. `google-services.json`을 팀원에게 받아 `app/android/app/`에 넣어요. 깃에는 올리지 않아요. 파일이 없으면 푸시 없이 빌드돼요.
+1. `app/android/app/google-services.json`은 저장소에 들어 있어요. 따로 받을 것은 없어요. 서버용 `firebase-service-account.json`은 비밀이라 절대 올리지 않아요.
 2. 앱을 설치하고 온보딩을 끝내면 알림 권한을 물어요. 허용해야 푸시가 와요.
 3. 앱을 화면 밖으로 보내거나 화면을 끄고, 서버 제어 화면에서 다음 단계를 눌러요. 알림을 누르면 그 문자가 열려요.
 4. 서버 로그에 `[push] G2 sent=1`이 나오면 Firebase가 받은 거예요.
