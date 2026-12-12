@@ -110,10 +110,18 @@ class AlertDetailScreen extends StatelessWidget {
                           ),
                           if (isLift) _LiftedBox(),
                           _Summary(alert: a),
-                          if (a.extraction case final ex?) _AiRead(alert: a, extraction: ex),
+                          if (a.validation case final review? when review.needsReview)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(s.reviewTitle(review.status),
+                                  style: AppType.text.copyWith(color: c.primaryText, fontWeight: FontWeight.w600)),
+                            ),
+                          if (a.validation == null && a.extraction != null)
+                            _AiRead(alert: a, extraction: a.extraction!),
                           _Block(label: s.whyMe, child: InfoCard(rows: _whyRows(store, s, a, vm, instruction))),
                           if (_history(a, store.scenario?.alerts ?? const []) case final h when h.length > 1)
                             _Block(label: s.history, child: _Timeline(steps: h, current: a.id)),
+                          if (a.validation case final review?) _AiReview(alert: a, review: review),
                         ],
                       ),
                     ),
@@ -274,6 +282,88 @@ class _Summary extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AiReview extends StatelessWidget {
+  const _AiReview({required this.alert, required this.review});
+
+  final AlertView alert;
+  final ExtractionValidation review;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final s = S.of(context);
+    final extraction = alert.extraction;
+    final original = alert.text.isEmpty ? review.originalText : alert.text;
+    final evidence = extraction?.instructions.map((i) => i.evidence).toList() ?? <String>[];
+    String flag(bool value) => value ? s.yes : s.reviewNo;
+    final originalBox = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: c.fill, borderRadius: BorderRadius.circular(AppRadius.card)),
+      child: Text.rich(highlighted(original, evidence, c), style: AppType.text.copyWith(color: c.text, height: 1.6)),
+    );
+    return _Block(
+      label: s.aiRead,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (!review.needsReview)
+          Text(s.reviewTitle(review.status), style: AppType.text.copyWith(color: c.text, fontWeight: FontWeight.w600)),
+        if (review.needsReview && review.correctionSignal)
+          Text(s.reviewChange, style: AppType.text.copyWith(color: c.text)),
+        const SizedBox(height: 6),
+        Text(s.reviewBasis, style: AppType.sub.copyWith(color: c.text2)),
+        if (review.needsReview) ...[const SizedBox(height: 12), originalBox],
+        if (extraction != null && review.status != 'FAILED') ...[
+          for (final row in review.instructions) ...[
+            const SizedBox(height: 12),
+            _instruction(s, row, extraction),
+          ],
+          const SizedBox(height: 12),
+          InfoCard(rows: [(s.aiReadCorrection, _value(s, review.correction,
+              flag(extraction.isCorrection), flag(alert.isCorrection)))]),
+        ],
+        if (!review.needsReview) ...[
+          const SizedBox(height: 14),
+          Text(s.aiEvidence, style: AppType.label.copyWith(color: c.text2)),
+          const SizedBox(height: 6),
+          originalBox,
+        ],
+      ]),
+    );
+  }
+
+  String _value(S s, String? status, String? ai, String? checked) {
+    if (ai == null) return checked == null ? s.reviewUnpaired : s.reviewedOnly(checked);
+    if (checked == null) return 'AI: $ai';
+    return switch (status) {
+      'MATCH' => s.reviewMatch(checked),
+      'MISMATCH' => s.reviewPair(checked, ai),
+      _ => s.reviewUnpaired,
+    };
+  }
+
+  Widget _instruction(S s, InstructionReview row, Extraction extraction) {
+    final index = row.aiIndex;
+    final ai = index == null || index < 0 ? null : extraction.instructions.elementAtOrNull(index);
+    final gold = alert.instructions.where((i) => i.id == row.reviewedId).firstOrNull;
+    String area(List<Target> targets) => targets.map((t) => t.label(s.lang)).join(', ');
+    String flag(bool value) => value ? s.yes : s.reviewNo;
+    (String, String) field(String key, String label, String? value, String? checked) => (
+      label,
+      _value(s, row.fields[key], ai == null ? null : _display(s, value), gold == null ? null : _display(s, checked)),
+    );
+    return InfoCard(rows: [
+      field('targets', s.whyTarget, ai == null ? null : area(ai.targets), gold == null ? null : area(gold.targets)),
+      field('targetGroups', s.whyGroups, ai?.targetGroups.join(', '), gold?.targetGroups.join(', ')),
+      field('action', s.aiReadAction, ai == null ? null : s.actionName(ai.action), gold == null ? null : s.actionName(gold.action)),
+      field('mode', s.reviewMode, ai == null ? null : s.modeName(ai.mode), gold == null ? null : s.modeName(gold.mode)),
+      field('destinationName', s.aiReadDestination, ai?.destinationName, gold?.destination?.name),
+      field('destinationVague', s.reviewVague, ai == null ? null : flag(ai.destinationVague), gold == null ? null : flag(gold.destinationVague)),
+    ]);
+  }
+
+  String _display(S s, String? value) => value == null || value.isEmpty ? s.reviewMissing : value;
 }
 
 /// AI가 원문에서 읽은 대상·행동·집결지·정정 여부와 근거 문장

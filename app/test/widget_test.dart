@@ -45,7 +45,74 @@ Future<void> holdSos(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+class _ReviewApi extends FakeApi {
+  _ReviewApi(this.status) : super(stage: 2);
+  final String status;
+
+  @override
+  ScenarioState get state {
+    final data = readFixture('stages/state-G2');
+    final alert = (data['alerts'] as List).first as Map;
+    final extraction = alert['extraction'] as Map;
+    if (status == 'FAILED') {
+      alert['extraction'] = null;
+      alert['text'] = '집결장소 변경 안내';
+    } else if (status == 'MISMATCH') {
+      extraction['matchesReviewed'] = false;
+      ((extraction['instructions'] as List).first as Map)['mode'] = '권고';
+    }
+    alert['validation'] = {
+      'status': status, 'needsReview': status != 'MATCH', 'originalText': alert['text'],
+      'correctionSignal': status == 'FAILED', 'correction': status == 'FAILED' ? 'UNRESOLVED' : 'MATCH',
+      'instructions': [
+        {
+          'aiIndex': status == 'FAILED' ? null : 0, 'reviewedId': 'G2-1',
+          'fields': {
+            for (final k in ['targets', 'targetGroups', 'action', 'mode', 'destinationName', 'destinationVague'])
+              k: status == 'MISMATCH' && k == 'mode' ? 'MISMATCH' : 'MATCH',
+          },
+        },
+      ],
+    };
+    return ScenarioState.fromJson(data);
+  }
+}
+
 void main() {
+  for (final status in ['FAILED', 'MISMATCH', 'MATCH']) {
+    testWidgets('alert validation: $status', (tester) async {
+      await pumpApp(tester, _ReviewApi(status));
+      await tester.tap(find.text('길안중학교로 대피'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(375 * 3, 812 * 3);
+      await tester.pumpAndSettle();
+      final list = find.byType(Scrollable).last;
+      if (status == 'FAILED') {
+        await tester.scrollUntilVisible(find.text('AI 분석 결과가 없어요. 원문을 확인하세요.'), 120, scrollable: list);
+      }
+      final expected = switch (status) {
+        'FAILED' => '집결장소 변경 안내',
+        'MISMATCH' => '불일치 · 검수: 명령\nAI: 권고',
+        _ => '명령 · 일치',
+      };
+      await tester.scrollUntilVisible(find.text(expected), 160, scrollable: list);
+      if (status == 'FAILED') {
+        expect(find.text('원문에 정정·변경 표현이 있어요.'), findsOneWidget);
+      }
+      if (status == 'MISMATCH') {
+        final platform = tester.platformDispatcher;
+        platform.platformBrightnessTestValue = Brightness.dark;
+        platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+        platform.textScaleFactorTestValue = 2.0;
+        addTearDown(platform.clearAllTestValues);
+        tester.view.physicalSize = const Size(1024 * 3, 768 * 3);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text(expected), 160, scrollable: list);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('first run: language → start → home is calm before START', (tester) async {
     final api = FakeApi(stage: 0);
     final store = await pumpApp(tester, api, prefs: const {});

@@ -439,6 +439,7 @@ class ExtractedInstruction {
     required this.action,
     required this.mode,
     this.destinationName,
+    this.destinationVague = false,
     required this.evidence,
   });
   factory ExtractedInstruction.fromJson(Json j) => ExtractedInstruction(
@@ -447,6 +448,7 @@ class ExtractedInstruction {
         action: j.wire('action', AlertAction.values),
         mode: j.wire('mode', InstructionMode.values),
         destinationName: j.strOrNull('destinationName'),
+        destinationVague: j.boolOrNull('destinationVague') ?? false,
         evidence: j.str('evidence'),
       );
 
@@ -455,6 +457,7 @@ class ExtractedInstruction {
   final AlertAction action;
   final InstructionMode mode;
   final String? destinationName;
+  final bool destinationVague;
   final String evidence;
 }
 
@@ -469,6 +472,34 @@ class Extraction {
   final bool isCorrection;
   final List<ExtractedInstruction> instructions;
   final bool? matchesReviewed;
+}
+
+class InstructionReview {
+  InstructionReview.fromJson(Json j)
+      : aiIndex = j.intOrNull('aiIndex'),
+        reviewedId = j.strOrNull('reviewedId'),
+        fields = j.obj('fields').cast<String, String>();
+
+  final int? aiIndex;
+  final String? reviewedId;
+  final Map<String, String> fields;
+}
+
+class ExtractionValidation {
+  ExtractionValidation.fromJson(Json j)
+      : status = j.str('status'),
+        needsReview = j.boolean('needsReview'),
+        originalText = j.str('originalText'),
+        correctionSignal = j.boolean('correctionSignal'),
+        correction = j.str('correction'),
+        instructions = j.list('instructions', InstructionReview.fromJson);
+
+  final String status;
+  final bool needsReview;
+  final String originalText;
+  final bool correctionSignal;
+  final String correction;
+  final List<InstructionReview> instructions;
 }
 
 class AlertView {
@@ -486,6 +517,7 @@ class AlertView {
     required this.summary,
     required this.summarySource,
     this.extraction,
+    this.validation,
   });
   factory AlertView.fromJson(Json j) => AlertView(
         id: j.str('id'),
@@ -501,6 +533,7 @@ class AlertView {
         summary: LocalizedText.fromJson(j.obj('summary')),
         summarySource: j.wire('summarySource', TextSource.values),
         extraction: j.objOrNull('extraction').let(Extraction.fromJson),
+        validation: j.objOrNull('validation').let(ExtractionValidation.fromJson),
       );
 
   final String id;
@@ -516,6 +549,7 @@ class AlertView {
   final LocalizedText summary;
   final TextSource summarySource;
   final Extraction? extraction;
+  final ExtractionValidation? validation;
 }
 
 class ScenarioState {

@@ -254,6 +254,24 @@ class S {
   String get yes => _t('예', 'Yes');
   String get aiMatches => _t('사람이 검수한 결과와 같아요', 'Matches the human-reviewed answer');
   String get aiDiffers => _t('검수한 결과와 달라요. 원문을 꼭 확인하세요.', 'Differs from the reviewed answer. Check the original.');
+  String get reviewBasis => _t('대피 대상은 AI 결과가 아닌 검수된 지시와 위치로 판정해요.',
+      'Eligibility uses reviewed instructions and location, not the AI reading.');
+  String get reviewChange => _t('원문에 정정·변경 표현이 있어요.', 'The message mentions a change or correction.');
+  String get reviewMode => _t('지시 강도', 'Urgency');
+  String get reviewVague => _t('장소 모호', 'Vague location');
+  String get reviewNo => _t('아니요', 'No');
+  String get reviewMissing => _t('표기 없음', 'Not stated');
+  String get reviewUnpaired => _t('지시를 짝지을 수 없어요', 'No clear pairing');
+  String reviewTitle(String status) => switch (status) {
+        'MATCH' => aiMatches,
+        'MISMATCH' => aiDiffers,
+        'UNRESOLVED' => _t('지시를 하나씩 대조할 수 없어요. 원문을 확인하세요.', 'Could not pair all instructions. Check the original.'),
+        'FAILED' => _t('AI 분석 결과가 없어요. 원문을 확인하세요.', 'AI analysis unavailable. Check the original.'),
+        _ => _t('아직 검수되지 않았어요. 원문을 확인하세요.', 'Not yet reviewed. Check the original.'),
+      };
+  String reviewPair(String reviewed, String ai) => _t('불일치 · 검수: $reviewed\nAI: $ai', 'Mismatch · Reviewed: $reviewed\nAI: $ai');
+  String reviewMatch(String value) => _t('$value · 일치', '$value · Match');
+  String reviewedOnly(String value) => _t('검수: $value', 'Reviewed: $value');
   String get aiEvidence => _t('원문에서 읽은 부분', 'Where it was read in the original');
   String get whyMe => _t('왜 나에게 해당하나요', 'Why this applies to me');
   String get whyTarget => _t('대상 지역', 'Area');
