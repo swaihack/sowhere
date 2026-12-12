@@ -670,13 +670,17 @@ AI가 정하지 않는다. 공식 긴급단계는 바꾸지 않고 따로 표시
 5. 대안을 안내할 때는 `isAlternative = true`, `official` 도 함께 반환한다.
 
 ### 7-2. 후보 경로 생성
-| 이동수단 | 호출 |
-|---|---|
-| `CAR` | Kakao Mobility `GET /v1/directions`, `alternatives=true` 1회 (목적지당) |
-| `WALK` | Kakao Map `GET /v2/routing/walk`, `route_mode` 3종 각 1회 (대안 경로 옵션이 없음). 거의 같은 경로는 하나로 합친다 |
+| 이동수단 | 기본 호출 (목적지당) | 우회 탐색 조건 | 우회 탐색 추가 호출 |
+|---|---|---|---|
+| `CAR` | Kakao Mobility `GET /v1/directions` 3회: `RECOMMEND`(`alternatives=true`), `DISTANCE`, `MAIN_ROAD` | §7-3을 통과한 후보가 2개 미만 | 최대 24회 |
+| `WALK` | Kakao Map `GET /v2/routing/walk` 3회: `route_mode` 3종 | §7-3을 통과한 후보가 없음 | 최대 4회 |
 
+- 거의 같은 경로는 하나로 합친다.
+- 우회 탐색: 도산면은 대안 경로를 요청해도 1개만 오는 일이 많다. 길을 막은 위험 구역의 양옆과, 출발지~목적지 직선의 양옆을 경유지로 하나씩 넣어 다시 호출한다. 결과도 §7-3 검사를 거친다.
+- 우회 결과 중 이미 지난 길을 10% 넘게 다시 지나거나, 기본 후보 중 가장 빠른 시간의 3배 + 10분을 넘는 경로는 버린다.
+- 도보는 직선거리가 5,000m를 넘으면 호출하지 않고 `WALK_TOO_FAR` 로 처리한다.
 - 호출 타임아웃 3초. 한 요청에서 목적지별 호출은 병렬로 한다.
-- API 실패 시 `fallbackRoutes` 에서 같은 Preset·목적지·이동수단 경로를 사용한다 (`source = "FALLBACK"`). 이 경로도 §7-3 검사를 거친다.
+- API 실패 시 `fallbackRoutes` 에서 같은 Preset·목적지·이동수단 경로를 사용한다 (`source = "FALLBACK"`). 출발지가 Preset에서 300m 이내일 때만 쓰고, 이 경로도 §7-3 검사를 거친다.
 
 ### 7-3. 안전 검사 (규칙, AI가 뒤집을 수 없음)
 다음 중 하나면 제외한다.
@@ -760,7 +764,7 @@ Authorization: KakaoAK {KAKAO_REST_API_KEY}
 ```
 - `route_mode`: `BROAD_FIRST`, `SHORTEST`, `ACCESSIBLE`. 경유지 `via_x`·`via_y` 최대 5개(쉼표 구분)
 - `status = "OK"` 일 때만 `route.properties.totalDistance`(m)·`totalTime`(초), `route.legs[].steps[].path.points`(`[[x,y],…]`)
-- 무료 **일 1,000건**. 도보 탐색 1회에 3건 이상 쓴다.
+- 무료 **일 1,000건**. 도보 탐색은 목적지당 3~7건을 쓴다 (§7-2).
 
 ### 9-4. Cerebras (BE-C)
 `POST https://api.cerebras.ai/v1/chat/completions`, `Authorization: Bearer {CEREBRAS_API_KEY}`. `openai` npm 패키지 사용.
