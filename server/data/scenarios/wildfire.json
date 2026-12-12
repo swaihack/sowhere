@@ -379,6 +379,18 @@
           "radiusM": 1000,
           "bufferM": 300,
           "source": "SCENARIO"
+        },
+        {
+          "id": "HZ-G4-2",
+          "kind": "FIRE",
+          "name": {
+            "ko": "산불 위험 구역 (가상)",
+            "en": "Wildfire danger zone (simulated)"
+          },
+          "center": [36.41, 128.868],
+          "radiusM": 2500,
+          "bufferM": 300,
+          "source": "SCENARIO"
         }
       ],
       "roadConditions": [

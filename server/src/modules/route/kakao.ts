@@ -5,8 +5,20 @@ import type { FetchResult, RawRoute, RoadPart } from "./types";
 const TIMEOUT_MS = 3000;
 const xy = ([lat, lng]: LatLngTuple) => `${lng.toFixed(6)},${lat.toFixed(6)}`;
 
+// 발령 직후에는 여러 기기가 같은 위치에서 같은 길을 묻는다. 초당 호출 한도를 넘으면
+// 일부 후보가 빠져 추천이 달라지므로(2026-12-12 실측, 10대), 진행 중인 같은 호출은 결과를 함께 쓴다.
+const inFlight = new Map<string, Promise<unknown>>();
+
+function call<T, R>(url: string, label: string, parse: (json: T) => R): Promise<R | null> {
+  const running = inFlight.get(url);
+  if (running) return running as Promise<R | null>;
+  const started = request(url, label, parse).finally(() => inFlight.delete(url));
+  inFlight.set(url, started);
+  return started;
+}
+
 /** parse가 던지는 오류(예상과 다른 응답 형식)도 호출 실패로 본다. */
-async function call<T, R>(url: string, label: string, parse: (json: T) => R): Promise<R | null> {
+async function request<T, R>(url: string, label: string, parse: (json: T) => R): Promise<R | null> {
   const key = process.env.KAKAO_REST_API_KEY;
   if (!key) return null;
   try {

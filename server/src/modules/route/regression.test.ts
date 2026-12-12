@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { HazardZone, LatLngTuple, ScenarioState } from "../../contracts";
 import { stateAt } from "../judge/testing/wildfire";
-import type { RouteApi } from "./candidates";
+import { detourPoints, type RouteApi } from "./candidates";
 import { lengthM } from "./geo";
 import { findRoute, type RouteDeps } from "./index";
 import { carRoutes, walkRoutes } from "./kakao";
@@ -187,4 +187,56 @@ test("안전한 후보가 모두 같은 정체를 지나면 옆길을 찾아 추
   const r = await go(s, deps({ car }));
   assert.equal(r.route!.congested.length, 0);
   assert.ok(r.others.some((o) => o.congested.length > 0 && o.distanceM < r.route!.distanceM));
+});
+
+test("여러 기기가 같은 길을 동시에 물으면 Kakao를 한 번만 부른다", async () => {
+  process.env.KAKAO_REST_API_KEY = "test";
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    await new Promise((r) => setTimeout(r, 20));
+    return Response.json({ routes: [{ result_code: 0, summary: { distance: 900, duration: 60 }, sections: [{ roads: [{ distance: 900, traffic_speed: 40, vertexes: [128.83, 36.7, 128.84, 36.7] }] }] }] });
+  };
+  const results = await Promise.all(Array.from({ length: 10 }, () => carRoutes(VENUE, S1)));
+  assert.equal(calls, 1);
+  assert.ok(results.every((r) => r.routes.length === 1));
+  await carRoutes(VENUE, S1);
+  assert.equal(calls, 2, "끝난 결과는 저장하지 않고 새 교통 정보를 받는다");
+  await Promise.all([carRoutes(VENUE, S1), carRoutes(S1, VENUE)]);
+  assert.equal(calls, 4, "다른 길은 따로 부른다");
+});
+
+test("위험 구역까지 거리가 달라지면 AI 선택 캐시를 다시 쓰지 않는다", async () => {
+  const keys: string[] = [];
+  const side = off(VENUE, -3500, 500);
+  for (const gap of [1500, 2500]) {
+    const s = w3([[off(side, -gap, 0), 200, 100]]);
+    const car = toS1((a, b) => [[a, b], [a, side, b]]);
+    await go(s, deps({ car }, { choose: async (i) => { keys.push(i.cacheKey); return null; } }));
+  }
+  assert.equal(keys.length, 2);
+  assert.notEqual(keys[0], keys[1]);
+});
+
+test("지역을 벗어나 집결지에 도착한 사람에게 도착으로 안내한다", async () => {
+  process.env.KAKAO_REST_API_KEY = "test";
+  globalThis.fetch = async () =>
+    Response.json({ documents: [{ region_type: "B", region_2depth_name: "안동시", region_3depth_name: "예안면", region_4depth_name: "정산리" }] });
+  const s = stateAt(2);
+  const place = s.alerts[0]!.instructions.find((i) => i.destination)!.destination!;
+  const r = await findRoute({ lat: place.lat, lng: place.lng, mode: "CAR" }, s, deps({}));
+  assert.deepEqual([r.status, r.destination?.id, r.isAlternative], ["OK", place.id, false]);
+  assert.ok(r.reason.ko.includes("도착"));
+  const away = await findRoute({ lat: place.lat + 0.01, lng: place.lng, mode: "CAR" }, s, deps({}));
+  assert.equal(away.official, null, "대상이 아닌 사람에게 집결지를 지정하지 않는다");
+});
+
+test("정체 구간의 좌표 수가 달라도 구간 가운데에서 옆길을 찾는다", () => {
+  const to = off(VENUE, 4000, 0);
+  const jam = (polyline: LatLngTuple[]) => [{ id: "J", name: { ko: "", en: "" }, kind: "CONGESTED" as const, speedKmh: 3, source: "SCENARIO" as const, polyline }];
+  const [a, b] = [off(VENUE, 1800, 0), off(VENUE, 2200, 0)];
+  const first = (line: LatLngTuple[]) => detourPoints(VENUE, to, "CAR", [], jam(line))[0]!;
+  for (const line of [[a, b], [a, off(VENUE, 1850, 0), b], [a, off(VENUE, 2000, 0), b]]) {
+    assert.ok(Math.abs(lengthM([first(line), off(VENUE, 2000, 0)]) - 150) < 5, `${line.length}점`);
+  }
 });

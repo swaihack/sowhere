@@ -3,8 +3,8 @@ import type { AlertView, JudgeCard, Lang, OfficialLevel, ScenarioState } from ".
 
 const LEVEL_EN: Record<OfficialLevel, string> = { 위급재난: "Critical", 긴급재난: "Emergency", 안전안내: "Advisory" };
 
-// 영어는 같은 내용도 글자 수가 많다. 100자에서 자르면 집결지 이름이 사라진다.
-const MAX_BODY: Record<Lang, number> = { ko: 100, en: 200 };
+// 영어는 같은 내용도 글자 수가 많다. AI 요약 한도(300자)까지 보내야 집결지 이름이 잘리지 않는다.
+const MAX_BODY: Record<Lang, number> = { ko: 100, en: 300 };
 const cut = (s: string, lang: Lang) => {
   const chars = [...s];
   return chars.length > MAX_BODY[lang] ? chars.slice(0, MAX_BODY[lang]).join("") + "…" : s;

@@ -42,8 +42,11 @@ function crowd(r: LocalizedText, f: Facts): LocalizedText {
   };
 }
 
-function numbersOf(facts: Facts[]): Set<string> {
+/** AI가 쓸 수 있는 숫자. 거리 8km가 "8분"으로 쓰이지 않도록 시간과 나머지를 나눈다. */
+function numbersOf(facts: Facts[]) {
   const set = new Set<string>();
+  const minutes = new Set(facts.map((f) => String(f.durationMin)));
+  const gaps = new Set(facts.flatMap((f) => facts.map((g) => String(Math.abs(f.durationMin - g.durationMin)))));
   const add = (n: number) => {
     set.add(String(n));
     set.add(String(Math.round(n)));
@@ -57,15 +60,16 @@ function numbersOf(facts: Facts[]): Set<string> {
       add(Math.round(m / 100) * 100);
       add(Math.round(m / 10) * 10);
     }
-    add(f.durationMin);
     if (f.occupancyPct !== null) add(f.occupancyPct);
-    for (const g of facts) add(Math.abs(f.durationMin - g.durationMin));
   }
-  return set;
+  return { minutes, gaps, others: set };
 }
 
+const MINUTE = /^\s*(분|min)/i;
+const COMPARED = /^\s*(분|min(ute)?s?)\s*(정도|쯤|가량|about)?\s*(더|덜|빨|느|차이|짧|길|faster|slower|quicker|shorter|longer|less|more|difference)/i;
+
 // 목적지 이름을 지운 뒤에도 남는 시설 이름. 목록에 없는 고유명사까지 모두 잡지는 못한다.
-const PLACE_KO = /시청|군청|구청|면사무소|주민센터|복지센터|병원|보건소|학교|체육관|운동장|회관|공원|광장|터미널|기차역|교회|성당|시장|마트|호텔|경찰서|소방서|도서관|박물관|지하|옥상/;
+const PLACE_KO = /시청|군청|구청|면사무소|주민센터|복지센터|병원|보건소|학교|체육관|운동장|회관|공원|광장|터미널|기차역|교회|성당|시장|마트|호텔|경찰서|소방서|도서관|박물관|(?<![유정금저])지하|옥상/;
 const PLACE_EN = /\b(city hall|town hall|hospital|clinic|school|gym(nasium)?|cent(er|re)|park|station|terminal|church|temple|market|hotel|library|museum|basement|rooftop)\b/i;
 const PROPER_EN = /\bto [A-Z][a-z]+/;
 const GENERIC_TARGET = new Set(["피난처", "대피소", "집결지", "목적지", "그곳", "여기", "지금"]);
@@ -78,13 +82,19 @@ export function checkedReason(ai: LocalizedText, chosen: Facts, all: Facts[], sh
   const ok = (text: unknown): text is string => {
     if (typeof text !== "string" || !text.trim() || text.length > 300) return false;
     if (/\b[CJ]\d+\b/.test(text)) return false; // 내부 ID
-    if (/안전(?!거리)|\bsafe(r|st|ly)?\b/i.test(text)) return false;
+    if (/안전(?!거리)|\bsafe(r|st|ly|ty)?\b/i.test(text)) return false;
+    if (/위험하지 않|위험(이|은|도|성이|성은)?\s*(전혀\s*|하나도\s*)?없|(risk|danger|hazard)[- ]free|\bno (risk|danger)\b/i.test(text)) return false;
     let rest = text;
     for (const n of names) rest = rest.split(n).join(" ");
     if (shelters.some((s) => rest.includes(s.name) || rest.includes(s.nameEn))) return false;
     if (PLACE_KO.test(rest) || PLACE_EN.test(rest) || PROPER_EN.test(rest)) return false;
     if ([...rest.matchAll(/([가-힣]{2,})까지/g)].some((m) => !GENERIC_TARGET.has(m[1]!))) return false;
-    return (rest.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.has(n));
+    const plain = rest.replace(/(\d),(?=\d{3})/g, "$1");
+    return [...plain.matchAll(/\d+(?:\.\d+)?/g)].every(({ 0: n, index }) => {
+      const after = plain.slice(index + n.length);
+      if (!MINUTE.test(after)) return allowed.others.has(n);
+      return allowed.minutes.has(n) || (allowed.gaps.has(n) && COMPARED.test(after));
+    });
   };
   if (!ok(ai.ko) || !ok(ai.en)) return fallback;
   return crowd({ ko: ai.ko.trim(), en: ai.en.trim() }, chosen);

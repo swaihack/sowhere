@@ -11,7 +11,7 @@ import { InputError, StateError } from "../judge/errors";
 import { getScenarios } from "../scenario";
 import { baseRoutes, backtrackRatio, detourRoutes, fallbackRoutes, kakaoApi, type RouteApi } from "./candidates";
 import { congestion, isFull, occupancyPct, sameRoute } from "./cost";
-import { alternativeShelters, officialPlace, shelterOf } from "./destination";
+import { alternativeShelters, arrivedPlace, officialPlace, shelterOf } from "./destination";
 import { distM, overlapRuns } from "./geo";
 import { findJoints, type Joint } from "./joints";
 import { ARRIVED_M, checkedReason, noticeText, templateReason, type Facts } from "./reason";
@@ -52,7 +52,7 @@ export async function findRoute(
   const from: LatLngTuple = [at.lat, at.lng];
   const startsInHazard = inHazard(from, state.hazards);
   const { region, basePresetId } = await resolveRegion(req, state.presets);
-  const place = officialPlace(judgeRegion(region, basePresetId, state), state);
+  const place = officialPlace(judgeRegion(region, basePresetId, state), state) ?? arrivedPlace(from, state);
   const official = place ? shelterOf(place, state) : null;
   const codes: RouteNoticeCode[] = [];
 
@@ -187,9 +187,10 @@ async function safeCandidates(
   // 직선거리부터 한도를 넘으면 걸어서 갈 수 없으므로 호출하지 않는다.
   if (mode === "WALK" && distM(from, to) > MAX_WALK_M) return { cands: [], tooFar: true };
 
+  const savedRoutes = () => fallbackRoutes(saved(state.scenarioId), state.presets, mode, from, shelter.id);
   const first = await baseRoutes(api, mode, from, to);
   if (first.failed) {
-    return { cands: check(fallbackRoutes(saved(state.scenarioId), state.presets, mode, from, shelter.id)), tooFar: false };
+    return { cands: check(savedRoutes()), tooFar: false };
   }
   const tooFar =
     mode === "WALK" &&
@@ -199,7 +200,10 @@ async function safeCandidates(
   let cands = check(first.routes);
   const jams = mode === "CAR" ? sharedJams(cands, state.roadConditions) : [];
   if (first.routes.length && (jams.length || cands.length < (mode === "CAR" ? 2 : 1))) {
-    cands = check(await detourRoutes(api, mode, from, to, first.routes, state.hazards, jams), cands);
+    const detours = await detourRoutes(api, mode, from, to, first.routes, state.hazards, jams);
+    cands = check(detours.routes, cands);
+    // 옆길을 찾다가 호출이 실패해 막히는 길만 남았으면 저장 경로도 후보로 본다.
+    if (detours.incomplete && jams.length && sharedJams(cands, state.roadConditions).length) cands = check(savedRoutes(), cands);
   }
   return { cands, tooFar: false };
 }
@@ -217,7 +221,8 @@ async function askAi(
   cands: Candidate[], joints: Joint[], waitMs: number,
 ): Promise<RouteChoice | null> {
   // 실시간 교통으로 몇 초씩 바뀌어도 같은 상황이면 캐시가 맞도록 값을 뭉뚱그린다.
-  const shape = cands.map((c) => [c.nav.placeId, Math.round(c.nav.distanceM / 300), Math.round(c.nav.durationMin / 5), c.facts.congestedM >= 100]);
+  const shape = cands.map((c) => [c.nav.placeId, Math.round(c.nav.distanceM / 300), Math.round(c.nav.durationMin / 5), c.facts.congestedM >= 100,
+    Math.round((c.nav.hazardClearanceM ?? -300) / 300)]);
   const origin = req.usePreset ?? from.map((v) => v.toFixed(3)).join(",");
   const hash = createHash("sha1").update(JSON.stringify(shape)).digest("hex").slice(0, 12);
   const input: RouteChoiceInput = {
@@ -244,13 +249,25 @@ async function askAi(
   }
 }
 
+const SLOWER_MIN = 3;
+
+/** 같은 피난처로 가면서 a가 몇 분 더 빠르고, 막힘과 위험 구역 거리도 b보다 나쁘지 않다. */
+const clearlyBetter = (a: Candidate, b: Candidate) =>
+  a.nav.placeId === b.nav.placeId &&
+  b.nav.durationMin - a.nav.durationMin >= SLOWER_MIN &&
+  a.facts.congestedM <= b.facts.congestedM &&
+  (a.nav.hazardClearanceM ?? Infinity) >= (b.nav.hazardClearanceM ?? Infinity);
+
 /** AI 답을 검증해 적용한다. 쓸 수 없으면 null (규칙 결과 사용) */
 async function applyChoice(
   choice: RouteChoice, cands: Candidate[], joints: Joint[], api: RouteApi,
   from: LatLngTuple, state: ScenarioState, left: () => number,
 ): Promise<Candidate | null> {
   if (!choice.reason) return null;
-  if (choice.action === "SELECT") return cands.find((c) => c.nav.id === choice.candidateId) ?? null;
+  if (choice.action === "SELECT") {
+    const chosen = cands.find((c) => c.nav.id === choice.candidateId);
+    return chosen && !cands.some((c) => clearlyBetter(c, chosen)) ? chosen : null;
+  }
   if (choice.action !== "RECOMBINE") return null;
   const joint = joints.find((j) => j.id === choice.jointId && j.firstId === choice.firstId && j.secondId === choice.secondId);
   const first = joint && cands.find((c) => c.nav.id === joint.firstId);

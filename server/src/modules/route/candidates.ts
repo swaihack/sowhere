@@ -1,7 +1,7 @@
 // 후보 경로 생성. 안동 외곽은 대안 경로를 요청해도 1개만 오는 일이 많아(2026-12-12 실측)
 // 탐색 옵션을 바꿔 보고, 그래도 부족하면 우회 경유지를 넣어 다시 요청한다.
 import type { FallbackRoute, HazardZone, LatLngTuple, RoadCondition, TravelMode } from "../../contracts";
-import { distM, projector, resample } from "./geo";
+import { distM, lengthM, pointAt, projector, resample } from "./geo";
 import { carRoutes, walkRoutes } from "./kakao";
 import { checkHazards, inHazard } from "./safety";
 import type { FetchResult, RawRoute } from "./types";
@@ -81,7 +81,7 @@ export function detourPoints(
   for (const { polyline } of mode === "CAR" ? jams.slice(0, 1) : []) {
     const along = projector(polyline[0]!)(polyline.at(-1)!);
     const size = Math.hypot(along.x, along.y);
-    const middle = polyline[Math.floor(polyline.length / 2)]!;
+    const middle = pointAt(polyline, lengthM(polyline) / 2);
     if (size === 0) continue;
     for (const offset of JAM_OFFSETS_M) {
       for (const side of [offset, -offset]) out.push(shift(middle, (-along.y / size) * side, (along.x / size) * side));
@@ -97,22 +97,23 @@ export function detourPoints(
 export async function detourRoutes(
   api: RouteApi, mode: TravelMode, from: LatLngTuple, to: LatLngTuple, known: RawRoute[],
   hazards: HazardZone[], jams: RoadCondition[] = [],
-): Promise<RawRoute[]> {
+): Promise<{ routes: RawRoute[]; incomplete: boolean }> {
   const blocking = hazards.filter((h) => known.some((k) => !checkHazards([from, ...k.polyline, to], [h]).ok));
   const results = await Promise.all(
     detourPoints(from, to, mode, blocking, jams).map((p) => (mode === "CAR" ? api.car(from, to, { via: [p] }) : api.walk(from, to, { via: [p] }))),
   );
   const best = Math.min(...known.map((k) => k.durationSec));
-  return merge(results).routes.filter(
+  const routes = merge(results).routes.filter(
     (r) =>
       backtrackRatio(r.polyline) <= MAX_BACKTRACK &&
       (!Number.isFinite(best) || r.durationSec <= best * 3 + 600),
   );
+  return { routes, incomplete: results.some((r) => r.failed) };
 }
 
 const PRESET_SNAP_M = 300;
 
-/** 길찾기 API를 쓸 수 없을 때만 저장 경로를 쓴다. 출발지가 다르면 길이 맞지 않으므로 쓰지 않는다. */
+/** 길찾기 API 호출이 실패했을 때만 저장 경로를 쓴다. 출발지가 다르면 길이 맞지 않으므로 쓰지 않는다. */
 export function fallbackRoutes(
   all: FallbackRoute[], presets: { id: string; lat: number; lng: number }[],
   mode: TravelMode, from: LatLngTuple, placeId: string,

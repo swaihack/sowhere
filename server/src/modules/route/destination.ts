@@ -3,6 +3,7 @@ import type { JudgeResponse, LatLngTuple, Place, Region, ScenarioState, Shelter,
 import { verdictOf } from "../judge/rules";
 import { isFull } from "./cost";
 import { distM } from "./geo";
+import { ARRIVED_M } from "./reason";
 import { MAX_WALK_M, inHazard } from "./safety";
 
 /** 공식 문자가 이 사용자에게 지정한 집결지 */
@@ -13,6 +14,14 @@ export function officialPlace(judged: JudgeResponse, state: ScenarioState): Plac
       .find((a) => a.id === card.alertId)
       ?.instructions.find((i) => i.id === card.instructionId)?.destination;
     if (place) return place;
+  }
+  return null;
+}
+
+/** 대상 지역을 벗어나 이미 유효한 집결지에 도착했으면 그곳. 대상이 아니라는 이유로 "길 없음"이 나오지 않게 한다. */
+export function arrivedPlace(from: LatLngTuple, state: ScenarioState): Place | null {
+  for (const i of state.alerts.flatMap((a) => a.instructions)) {
+    if (i.status === "ACTIVE" && i.destination && distM(from, [i.destination.lat, i.destination.lng]) <= ARRIVED_M) return i.destination;
   }
   return null;
 }

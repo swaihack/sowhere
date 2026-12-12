@@ -126,11 +126,14 @@ const run = (choose: RouteDeps["choose"], s: ScenarioState = stateAt(3), a = api
   findRoute(at("venue", "CAR"), s, deps({ choose, api: a }));
 
 test("AI가 고른 후보를 쓰고, 없는 ID·예외·무응답이면 규칙 결과를 쓴다", async () => {
-  const byAi = await run(pick((i) => ({ candidateId: i.candidates[1]!.id })));
+  // 후보 시간이 비슷할 때(2분 차이)만 AI가 고를 여지가 있다.
+  const close: RouteApi = { ...api, car: async (a, b, o = {}) => ok(o.alternatives ? lines(a, b).map((l, n) => raw(l, n ? 64 : 50)) : []) };
+  const byAi = await run(pick((i) => ({ candidateId: i.candidates[1]!.id })), stateAt(3), close);
   assert.deepEqual([byAi.decidedBy, byAi.route!.id], ["AI", "C2"]);
   assert.ok(byAi.reason.ko.startsWith("차가 덜 막히는 길이에요."));
   for (const bad of [
     pick(() => ({ candidateId: "C99" })),
+    pick((i) => ({ candidateId: i.candidates[1]!.id })), // 8분 느리고 위험 구역에도 더 가까운 길
     (async () => { throw new Error("x"); }) as RouteDeps["choose"],
     pick((i) => ({ action: "RECOMBINE", jointId: "J9", firstId: i.candidates[0]!.id, secondId: i.candidates[1]!.id }) as Partial<RouteChoice>),
   ]) {
@@ -156,6 +159,18 @@ test("AI 문구의 근거 없는 숫자·장소·안전 단정은 서버 문구�
   assert.equal(check("이 길은 안전합니다."), false);
   assert.equal(check("C1이 좋아요."), false);
   assert.equal(check("빠른 길이에요.", "It is safe."), false);
+  assert.equal(check("위험 구역과 거리를 유지하며 가요."), true, "유지하며는 지하가 아니다");
+  assert.equal(check("지하로 가세요."), false);
+  assert.equal(check("26분이면 도착해요."), false, "거리 25.8km의 반올림 값을 시간으로 쓰면 안 된다");
+  assert.equal(check("위험이 전혀 없는 길이에요."), false);
+  assert.equal(check("위험하지 않은 길이에요."), false);
+  assert.equal(check("빠른 길이에요.", "This route guarantees your safety."), false);
+  assert.equal(check("빠른 길이에요.", "This road is completely risk-free."), false);
+  const slower: Facts = { ...f, durationMin: 39 };
+  const compare = (ko: string) => checkedReason({ ko, en: "Fine route." }, f, [f, slower], [s1!, s2!]).ko === ko;
+  assert.equal(compare("다른 길보다 5분 빨라요."), true);
+  assert.equal(compare("안동체육관까지 5분이면 도착해요."), false);
+  assert.equal(compare("39분 걸리는 길보다 빨라요."), true);
 });
 
 // 두 길이 가운데에서 한 번 만나는 모양

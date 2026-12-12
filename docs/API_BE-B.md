@@ -81,7 +81,7 @@ return doc ? { sigungu: doc.region_2depth_name || null, eupmyeon: doc.region_3de
 | 파일 | 내용 |
 |---|---|
 | `route/index.ts` | `findRoute()` 전체 흐름 |
-| `route/kakao-car.ts`, `route/kakao-walk.ts` | 호출과 공통 형식 변환 (`[lng,lat]` → `[lat,lng]`) |
+| `route/kakao.ts` | 호출과 공통 형식 변환 (`[lng,lat]` → `[lat,lng]`) |
 | `route/safety.ts` | 순수 함수: 선분-위험 구역 거리, 통제 구간 겹침, 출발지 예외 |
 | `route/cost.ts` | 순수 함수: 정체 지연, 피난처 여유, 규칙 점수 |
 | `route/destination.ts` | 공식 집결지, 대안 후보 |

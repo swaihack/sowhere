@@ -10,7 +10,8 @@ import { judgeRegion } from "../judge";
 import { shouldPush } from "../judge/rules";
 import { stateAt } from "../judge/testing/wildfire";
 import { findRoute } from "./index";
-import { inHazard } from "./safety";
+import { distM, lengthM } from "./geo";
+import { inHazard, usesClosedRoad } from "./safety";
 import type { FetchResult } from "./types";
 
 const sc = JSON.parse(fs.readFileSync(path.resolve("data/scenarios/wildfire.json"), "utf-8")) as Scenario;
@@ -20,6 +21,51 @@ const routeAt = (stage: number) =>
   findRoute({ usePreset: here.id, mode: "CAR" }, stateAt(stage, sc), {
     api: { car: down, walk: down }, choose: async () => null, saved: () => sc.fallbackRoutes,
   });
+
+test("단계별 문자 속성이 PROJECT_PLAN §7-3과 같다", () => {
+  const rows = sc.stages.map(({ push, alert: a }) => {
+    const [i] = a.instructions;
+    return [push, a.officialLevel, a.isCorrection, a.supersedes.join(), i!.action, i!.mode, i!.destination?.id ?? null, i!.destinationVague, i!.targets.map((t) => t.ri).join()];
+  });
+  assert.deepEqual(rows, [
+    [true, "긴급재난", false, "", "EVACUATE", "권고", null, true, "백자리"],
+    [true, "긴급재난", false, "", "EVACUATE", "명령", "S1", false, "묵계리"],
+    [true, "긴급재난", true, "G2-1", "EVACUATE", "명령", "S2", false, "묵계리"],
+    [true, "긴급재난", false, "", "AVOID_ROAD", "명령", null, false, "묵계리"],
+    [true, "안전안내", false, "G1-1,G3-1,G4-1", "LIFT", "안내", null, false, "백자리,묵계리"],
+  ]);
+  for (const { alert } of sc.stages) {
+    assert.ok(alert.isVirtual);
+    assert.equal(alert.instructions.length, 1);
+    for (const t of alert.instructions[0]!.targets) {
+      assert.deepEqual([t.sigungu, t.eupmyeon], ["안동시", "길안면"]);
+      assert.ok(alert.summaryFallback.ko.includes(t.ri!) || alert.id === "G5", `${alert.id} 한국어 요약의 대상`);
+      assert.ok(alert.summaryFallback.en.includes(`(${t.ri})`) || alert.id === "G5", `${alert.id} 영어 요약의 대상`);
+    }
+  }
+});
+
+test("저장 경로는 만휴정에서 시작해 피난처 근처에서 끝난다", () => {
+  assert.deepEqual(sc.shelters.map((s) => s.id), ["S1", "S2"]);
+  assert.deepEqual(sc.fallbackRoutes.map((r) => `${r.presetId} ${r.placeId} ${r.mode}`), ["manhyujeong S1 CAR", "manhyujeong S1 CAR", "manhyujeong S2 CAR"]);
+  for (const r of sc.fallbackRoutes) {
+    const shelter = sc.shelters.find((s) => s.id === r.placeId)!;
+    assert.ok(distM(r.polyline[0]!, [here.lat, here.lng]) < 200, `${r.id} 출발`);
+    assert.ok(distM(r.polyline.at(-1)!, [shelter.lat, shelter.lng]) < 200, `${r.id} 도착`);
+    assert.ok(Math.abs(lengthM(r.polyline) / r.distanceM - 1) < 0.05, `${r.id} 거리`);
+    const kmh = r.distanceM / 1000 / (r.durationMin / 60);
+    assert.ok(kmh > 20 && kmh < 70, `${r.id} 평균 속도 ${kmh}`);
+  }
+});
+
+test("4단계: 도로 통제만으로 북쪽이, 산불만으로 남쪽이 막힌다", () => {
+  const { alert, roadConditions, hazards } = sc.stages[3]!;
+  const control = alert.instructions[0]!.roadControl!;
+  assert.deepEqual([control.type, roadConditions.length, roadConditions[0]!.kind], ["전면", 1, "CLOSED"]);
+  assert.deepEqual(control.polyline, roadConditions[0]!.polyline);
+  for (const r of sc.fallbackRoutes) assert.ok(usesClosedRoad(r.polyline, roadConditions, []), `${r.id} 통제 구간`);
+  assert.ok(inHazard([36.4, 128.91], hazards), "만휴정 남쪽 길");
+});
 
 test("문자와 지시가 서로 맞는다", () => {
   assert.deepEqual(sc.stages.map((s) => s.id), ["G1", "G2", "G3", "G4", "G5"]);
@@ -75,6 +121,29 @@ test("2단계: 짧지만 막히는 길 대신 돌아가는 길을 추천한다",
   assert.ok(jammed.distanceM < r.route!.distanceM && jammed.durationMin > r.route!.durationMin);
 });
 
+test("2단계: 옆길 찾기만 실패해도 저장 경로로 안 막히는 길을 추천한다", async () => {
+  const short = sc.fallbackRoutes[0]!;
+  const raw = { polyline: short.polyline, distanceM: 7184, durationSec: 900, roads: [], source: "KAKAO" as const };
+  const car = async (_a: unknown, _b: unknown, o: { via?: unknown[] } = {}): Promise<FetchResult> =>
+    o.via ? { routes: [], tooFar: false, failed: true } : { routes: [raw], tooFar: false, failed: false };
+  const r = await findRoute({ usePreset: here.id, mode: "CAR" }, stateAt(1, sc), {
+    api: { car, walk: down }, choose: async () => null, saved: () => sc.fallbackRoutes,
+  });
+  assert.deepEqual([r.route!.congested.length, r.route!.source], [0, "FALLBACK"]);
+  assert.ok(r.others.some((o) => o.congested.length > 0));
+});
+
+test("2단계: AI가 더 느리고 막히는 길을 고르면 쓰지 않는다", async () => {
+  const pick = (index: number) =>
+    findRoute({ usePreset: here.id, mode: "CAR" }, stateAt(1, sc), {
+      api: { car: down, walk: down }, saved: () => sc.fallbackRoutes,
+      choose: async (i) => ({ action: "SELECT", candidateId: i.candidates[index]!.id, reason: { ko: "막히지 않는 길이에요.", en: "This road is clear." } }),
+    });
+  assert.equal((await pick(0)).decidedBy, "AI");
+  const bad = await pick(1);
+  assert.deepEqual([bad.decidedBy, bad.route!.congested.length], ["RULE", 0]);
+});
+
 test("3단계: 안동체육관으로 바뀐다", async () => {
   const r = await routeAt(2);
   assert.equal(r.destination?.id, "S2");
@@ -86,6 +155,15 @@ test("4단계: 충효로가 통제되면 길을 만들어 내지 않는다", asy
   assert.equal(r.status, "NO_SAFE_ROUTE");
   assert.equal(r.route, null);
   assert.deepEqual(r.notices.map((n) => n.code), ["OFFICIAL_UNREACHABLE", "NO_SAFE_ROUTE"]);
+});
+
+test("해제 전까지 산불 구역이 사라지거나 줄지 않는다", () => {
+  for (let n = 1; n < 4; n++) {
+    for (const before of sc.stages[n - 1]!.hazards) {
+      assert.ok(sc.stages[n]!.hazards.some((h) => distM(h.center, before.center) + before.radiusM <= h.radiusM + 1), `${sc.stages[n]!.id}에 ${before.id}가 없음`);
+    }
+  }
+  assert.equal(sc.stages[4]!.hazards.length, 0);
 });
 
 test("만휴정과 집결지는 어느 단계에서도 위험 구역 안이 아니다", () => {
