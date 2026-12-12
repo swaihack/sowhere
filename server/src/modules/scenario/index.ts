@@ -84,6 +84,7 @@ async function issueStage(scenario: Scenario, index: number, previous: ScenarioS
     summary: ai.summary,
     summarySource: ai.source,
     extraction: ai.extraction,
+    validation: ai.validation,
   };
   store().state = {
     ...previous,

@@ -6,6 +6,7 @@ import { ConfigurationError, LimitError, type Complete } from "./cerebras";
 import type { JsonCache } from "./state";
 import { isObject, nonEmpty, parseJson, textWithin } from "./validation";
 import { normalizePlace, placeNamesIn } from "../judge/names";
+import { instructionKey, reviewExtraction } from "./review";
 import prompt from "./alert-prompt.json";
 
 export const PROMPT_VERSION = prompt.version;
@@ -60,11 +61,6 @@ function instruction(value: unknown, text: string): ExtractedInstruction | null 
   return { targets, targetGroups, action: parsedAction, mode: parsedMode, destinationName, destinationVague, evidence };
 }
 
-function canonical(value: Omit<ExtractedInstruction, "evidence">) {
-  const targets = value.targets.map((t) => JSON.stringify([t.sigungu, t.eupmyeon, t.ri, t.riNumbered])).sort();
-  return JSON.stringify([value.action, value.mode, value.destinationName, value.destinationVague, targets, [...value.targetGroups].sort()]);
-}
-
 /** 형식과 원문 근거만 확인한다. 검수 정답과의 비교는 하지 않는다. */
 export function parseExtraction(value: unknown, text: string): Pick<Extraction, "instructions" | "isCorrection"> | null {
   if (!isObject(value) || typeof value.isCorrection !== "boolean" || !Array.isArray(value.instructions)) return null;
@@ -82,8 +78,8 @@ function validateExtraction(value: unknown, alert: Alert): Extraction | null {
   const parsed = parseExtraction(value, alert.text);
   if (!parsed || (!parsed.instructions.length && alert.instructions.length > 0)) return null;
   const { instructions, isCorrection } = parsed;
-  const actual = instructions.map(canonical).sort();
-  const expected = alert.instructions.map((item) => canonical({ ...item, destinationName: item.destination?.name ?? null })).sort();
+  const actual = instructions.map(instructionKey).sort();
+  const expected = alert.instructions.map(instructionKey).sort();
   const matchesReviewed = isCorrection === alert.isCorrection && actual.length === expected.length &&
     actual.every((entry, i) => entry === expected[i]);
   return { source: "AI", instructions, isCorrection, matchesReviewed };
@@ -98,9 +94,10 @@ function cachedParts(cache: JsonCache, alert: Alert): Parts {
 const options = { maxTokens: 1500, timeoutMs: 20_000, wait: true };
 
 export function createAlertAnalyzer(cache: JsonCache, call: Complete, log: (line: string) => void = console.info) {
-  function getAlertAi(alert: Alert): AlertAi {
+  function getAlertAi(alert: Alert): AlertAi & { validation: ReturnType<typeof reviewExtraction> } {
     const { summary, extraction } = cachedParts(cache, alert);
-    return { summary: summary ?? alert.summaryFallback, source: summary ? "AI" : "FALLBACK", extraction };
+    return { summary: summary ?? alert.summaryFallback, source: summary ? "AI" : "FALLBACK", extraction,
+      validation: reviewExtraction(alert.text, extraction, alert) };
   }
 
   async function prewarmAlerts(scenarios: Scenario[]): Promise<void> {

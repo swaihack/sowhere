@@ -7,6 +7,7 @@ import { complete } from "./cerebras";
 import { createChat } from "./chat";
 import { createExtractor } from "./extract";
 import { createRouteChooser } from "./route-choice";
+import { reviewExtraction } from "./review";
 import { aiState } from "./state";
 import type { RouteChoice, RouteChoiceInput } from "./types";
 
@@ -31,5 +32,6 @@ export function chat(req: ChatRequest, state: ScenarioState): Promise<ChatRespon
 
 export async function extract({ text, usePreset }: ExtractRequest): Promise<ExtractResponse> {
   const at = usePreset === undefined ? null : parseLocation({ usePreset }, currentPresets());
-  return createExtractor(complete)(text, at?.kind === "preset" ? at.preset.region : null);
+  const result = await createExtractor(complete)(text, at?.kind === "preset" ? at.preset.region : null);
+  return { ...result, validation: reviewExtraction(text, result.extraction) };
 }

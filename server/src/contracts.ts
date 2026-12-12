@@ -167,6 +167,24 @@ export interface Extraction {
   matchesReviewed: boolean | null; // 검수 정답과 일치 여부. 정답이 없는 문자는 null
 }
 
+export type ReviewCheck = "MATCH" | "MISMATCH" | "UNRESOLVED" | "UNREVIEWED";
+export type ReviewField = "targets" | "targetGroups" | "action" | "mode" | "destinationName" | "destinationVague";
+export interface InstructionComparison {
+  aiIndex: number | null;
+  reviewedId: string | null;
+  evidence: string | null;
+  fields: Record<ReviewField, ReviewCheck>;
+}
+
+export interface ExtractionValidation {
+  status: ReviewCheck | "FAILED"; // FAILED: 추출 실패 또는 아직 결과 없음
+  needsReview: boolean; // MATCH가 아닐 때 true. 대피 대상 판정과 별개
+  originalText: string;
+  correctionSignal: boolean; // 원문에 정정·변경 표현이 있음
+  correction: ReviewCheck; // 키워드 보정 후 isCorrection 비교
+  instructions: InstructionComparison[]; // AI 순서, 대응하지 못한 검수 지시는 뒤에 추가
+}
+
 // ---------- 런타임 상태 ----------
 
 export interface InstructionView extends Instruction {
@@ -180,6 +198,7 @@ export interface AlertView extends Omit<Alert, "instructions"> {
   issuedAt: string;
   summary: LocalizedText;
   summarySource: "AI" | "FALLBACK";
+  validation?: ExtractionValidation; // 이전 스냅샷은 생략 가능
   extraction: Extraction | null;  // AI 추출 실패·미완료면 null
 }
 
@@ -297,6 +316,7 @@ export interface ChatResponse {
 
 export interface ExtractRequest { text: string; usePreset?: string } // text 1~1000자
 export interface ExtractResponse {
+  validation: ExtractionValidation;
   extraction: Extraction | null; // 실패 시 null
   verdicts: Verdict[];           // usePreset 기준, extraction.instructions 와 같은 순서. 없으면 []
 }

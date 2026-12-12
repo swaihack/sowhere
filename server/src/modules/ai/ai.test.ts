@@ -1,3 +1,5 @@
+import { reviewExtraction } from "./review";
+import type { Extraction as ReviewInput } from "../../contracts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -71,7 +73,10 @@ test("prewarm batches languages and extraction; caches and invalidates changed t
   }, quiet);
   assert.equal(ai.getAlertAi(alert).source, "FALLBACK");
   await ai.prewarmAlerts(scenarios);
-  assert.deepEqual(ai.getAlertAi(alert), {
+  const { validation, ...response } = ai.getAlertAi(alert);
+  assert.equal(validation.status, "MATCH");
+  assert.equal(validation.needsReview, false);
+  assert.deepEqual(response, {
     source: "AI", summary, extraction: { source: "AI", instructions: [extracted], isCorrection: false, matchesReviewed: true },
   });
   await ai.prewarmAlerts(scenarios);
@@ -105,10 +110,16 @@ test("invalid evidence or destination never replaces review data; missing creden
   }, quiet);
   await ai.prewarmAlerts(scenarios);
   assert.equal(calls, 2);
-  assert.deepEqual(ai.getAlertAi(alert), { source: "AI", summary, extraction: null });
+  assert.equal(ai.getAlertAi(alert).source, "AI");
+  assert.deepEqual(ai.getAlertAi(alert).summary, summary);
+  assert.equal(ai.getAlertAi(alert).extraction, null);
+  assert.equal(ai.getAlertAi(alert).validation.status, "FAILED");
   const unavailable = createAlertAnalyzer(new JsonCache(`${file}.missing`), async () => { throw new ConfigurationError(); }, quiet);
   await unavailable.prewarmAlerts(scenarios);
-  assert.deepEqual(unavailable.getAlertAi(alert), { source: "FALLBACK", summary: alert.summaryFallback, extraction: null });
+  const { validation, ...fallback } = unavailable.getAlertAi(alert);
+  assert.deepEqual(fallback, { source: "FALLBACK", summary: alert.summaryFallback, extraction: null });
+  assert.equal(validation.originalText, alert.text);
+  assert.equal(validation.needsReview, true);
 });
 
 test("an empty extraction cannot enter cache when the reviewed alert has instructions", async (t) => {
@@ -122,7 +133,10 @@ test("an empty extraction cannot enter cache when the reviewed alert has instruc
   }, quiet);
   await ai.prewarmAlerts(scenarios);
   assert.equal(calls, 2);
-  assert.deepEqual(ai.getAlertAi(alert), { source: "AI", summary, extraction: null });
+  assert.equal(ai.getAlertAi(alert).source, "AI");
+  assert.deepEqual(ai.getAlertAi(alert).summary, summary);
+  assert.equal(ai.getAlertAi(alert).extraction, null);
+  assert.equal(ai.getAlertAi(alert).validation.status, "FAILED");
 });
 
 test("route selection persists, bypasses cache on retry and sends only candidate facts", async (t) => {
@@ -251,4 +265,60 @@ test("deadline aborts a stalled transport", async () => {
   }), clock);
   await assert.rejects(send([], { ...interactive, timeoutMs: 10 }), TimeoutError);
   assert.equal(aborted, true);
+});
+
+const sample: ReviewInput = { source: "AI", isCorrection: false, matchesReviewed: null,
+  instructions: [{ ...extracted, action: "EVACUATE", mode: "명령" }] };
+
+test("필드별 불일치와 원문 근거를 보존하고 검수 지시는 수정하지 않는다", () => {
+  const before = structuredClone(alert);
+  const review = reviewExtraction(alert.text, { ...sample, isCorrection: true, instructions: [{
+    ...sample.instructions[0], mode: "권고", targetGroups: [], destinationName: null, destinationVague: true,
+  }] }, alert);
+  assert.equal(review.status, "MISMATCH");
+  assert.equal(review.needsReview, true);
+  assert.equal(review.originalText, alert.text);
+  assert.equal(review.correction, "MISMATCH");
+  assert.equal(review.instructions[0].evidence, evidence);
+  assert.deepEqual(review.instructions[0].fields, {
+    targets: "MATCH", action: "MATCH", mode: "MISMATCH", targetGroups: "MISMATCH",
+    destinationName: "MISMATCH", destinationVague: "MISMATCH",
+  });
+  assert.deepEqual(alert, before);
+});
+
+test("복수 지시 순서가 바뀌어도 지역으로 대응하고 중복과 누락은 구분한다", () => {
+  const second = { ...alert.instructions[0], id: "second", targets: [target("백자리")] };
+  const reviewed = { ...alert, instructions: [...alert.instructions, second] };
+  const reversed = { ...sample, instructions: [{ ...sample.instructions[0], targets: second.targets }, ...sample.instructions] };
+  assert.equal(reviewExtraction(alert.text, reversed, reviewed).status, "MATCH");
+  const changed = structuredClone(reversed);
+  changed.instructions[0].action = "GATHER";
+  const review = reviewExtraction(alert.text, changed, reviewed);
+  assert.equal(review.instructions[0].reviewedId, "second");
+  assert.equal(review.instructions[0].fields.action, "MISMATCH");
+  assert.equal(reviewExtraction(alert.text, sample, reviewed).instructions[1].aiIndex, null);
+  const extra = reviewExtraction(alert.text, reversed, alert);
+  assert.equal(extra.status, "UNRESOLVED");
+  assert.equal(extra.instructions[0].reviewedId, null);
+  const ambiguous = reviewExtraction(alert.text, sample, { ...alert, instructions: ["a", "b"].map(id => ({
+    ...alert.instructions[0], mode: "권고", id,
+  })) });
+  assert.equal(ambiguous.status, "UNRESOLVED");
+  assert.equal(ambiguous.instructions[0].fields.mode, "UNRESOLVED");
+});
+
+test("즉석 문자: 미검수와 실패를 구별하고 변경 원문을 유지한다", () => {
+  const text = "단촌면 집결장소 변경";
+  for (const input of [null, { ...sample, instructions: [] }]) {
+    const result = reviewExtraction(text, input);
+    assert.equal(result.status, "FAILED");
+    assert.equal(result.originalText, text);
+    assert.equal(result.needsReview, true);
+    assert.equal(result.correctionSignal, true);
+  }
+  const live = reviewExtraction(alert.text, sample);
+  assert.equal(live.status, "UNREVIEWED");
+  assert.equal(live.instructions[0].fields.targets, "UNREVIEWED");
+  assert.equal(live.needsReview, true);
 });

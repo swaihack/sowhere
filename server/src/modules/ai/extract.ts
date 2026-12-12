@@ -5,11 +5,12 @@ import { ALERT_SYSTEM, parseExtraction } from "./alerts";
 import type { Complete } from "./cerebras";
 import { parseJson } from "./validation";
 
-const EMPTY: ExtractResponse = { extraction: null, verdicts: [] };
+type ParsedResult = Omit<ExtractResponse, "validation">;
+const EMPTY: ParsedResult = { extraction: null, verdicts: [] };
 
 /** 심사용 즉석 추출. 결과를 저장하지 않으므로 같은 문자도 매번 새로 읽는다. */
 export function createExtractor(call: Complete) {
-  return async function extract(text: string, region: Region | null): Promise<ExtractResponse> {
+  return async function extract(text: string, region: Region | null): Promise<ParsedResult> {
     try {
       const content = JSON.stringify({
         sender: "안동시", recipientSigungu: ["안동시"], placeNames: placeNamesIn(text), text,
