@@ -1,9 +1,9 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/dummy_data.dart';
-import '../data/models.dart';
-import '../state/app_state.dart';
+import '../i18n/strings.dart';
+import '../state/app_store.dart';
+import '../state/profile.dart';
 import '../theme/app_type.dart';
 import '../theme/tokens.dart';
 import '../widgets/app_icon.dart';
@@ -16,7 +16,8 @@ class LanguageScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context);
+    final store = AppScope.of(context);
+    final s = S.of(context);
     final c = context.c;
     return AppPage(
       progress: const OnboardingProgress(step: 1),
@@ -40,17 +41,17 @@ class LanguageScreen extends StatelessWidget {
           const SizedBox(height: 24),
           Semantics(
             container: true,
-            label: '언어 선택',
+            label: s.chooseLanguage,
             child: Column(
               children: [
-                for (final (code, native, english) in Dummy.languages)
+                for (final (code, native, english) in _languages)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: SelectPill(
                       label: native,
-                      sub: english,
-                      selected: s.language == code,
-                      onTap: () => s.setLanguage(code),
+                      sub: english == null ? null : '$english ${s.englishUiNote}',
+                      selected: store.languageCode == code,
+                      onTap: () => store.setLanguage(code),
                     ),
                   ),
               ],
@@ -59,13 +60,22 @@ class LanguageScreen extends StatelessWidget {
         ],
       ),
       foot: PillButton(
-        label: '다음',
+        label: s.next,
         trailingIcon: AppIconKind.right,
-        onPressed: () => context.push('/start'),
+        onPressed: () => store.onboarded ? context.go('/home') : context.push('/start'),
       ),
     );
   }
 }
+
+/// 화면 글자는 한국어·영어만 있어요. 나머지 언어는 영어 화면을 써요.
+const _languages = <(String code, String native, String? english)>[
+  ('ko', '한국어', null),
+  ('en', 'English', null),
+  ('zh', '中文', 'Chinese'),
+  ('ja', '日本語', 'Japanese'),
+  ('vi', 'Tiếng Việt', 'Vietnamese'),
+];
 
 /// A-1 온보딩 2/3 · 권한과 SOS 정보 제공 동의
 class StartScreen extends StatelessWidget {
@@ -73,7 +83,8 @@ class StartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context);
+    final store = AppScope.of(context);
+    final s = S.of(context);
     final c = context.c;
     return AppPage(
       progress: const OnboardingProgress(step: 2),
@@ -84,26 +95,17 @@ class StartScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Semantics(
             header: true,
-            child: Text('문자가 오면, 갈 곳만 알려 드려요', style: AppType.title.copyWith(color: c.text)),
+            child: Text(s.startTitle, style: AppType.title.copyWith(color: c.text)),
           ),
           const SizedBox(height: 18),
-          _Step(
-            first: true,
-            title: const TextSpan(text: '알림'),
-            desc: '앱이 꺼져 있어도 재난문자를 받아요',
-            trailing: PillToggle(label: '알림', value: s.notifyOn, onChanged: s.setNotify),
-          ),
-          _Step(
-            title: const TextSpan(text: '위치'),
-            desc: '문자가 내 지역 대상인지 판정해요',
-            trailing: PillToggle(label: '위치', value: s.locationOn, onChanged: s.setLocation),
-          ),
+          _Step(first: true, title: TextSpan(text: s.alertsRow), desc: s.alertsRowDesc),
+          _Step(title: TextSpan(text: s.locationRow), desc: s.locationRowDesc),
           _Step(
             title: TextSpan(
-              text: 'SOS 정보 제공 ',
-              children: [TextSpan(text: '(선택)', style: AppType.sub.copyWith(color: c.text2))],
+              text: s.sosInfoRow,
+              children: [TextSpan(text: s.optional, style: AppType.sub.copyWith(color: c.text2))],
             ),
-            desc: 'SOS를 누를 때만 위치, 글·음성, 기본 정보(이름, 나이, 신장, 국적, 언어, 적은 경우 장애 상황)를 소방서로 보내요.',
+            desc: s.sosInfoRowDesc,
           ),
         ],
       ),
@@ -111,17 +113,18 @@ class StartScreen extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           PillButton(
-            label: '동의하고 기본 정보 등록',
+            label: s.agreeAndRegister,
             onPressed: () {
-              s.setSosConsent(true);
+              store.setSosConsent(true);
               context.push('/profile');
             },
           ),
           PillButton(
-            label: 'SOS 없이 시작',
+            label: s.startWithoutSos,
             variant: PillVariant.ghost,
             onPressed: () {
-              s.setSosConsent(false);
+              store.setSosConsent(false);
+              store.completeOnboarding();
               context.go('/home');
             },
           ),
@@ -132,35 +135,24 @@ class StartScreen extends StatelessWidget {
 }
 
 class _Step extends StatelessWidget {
-  const _Step({required this.title, required this.desc, this.trailing, this.first = false});
+  const _Step({required this.title, required this.desc, this.first = false});
 
   final InlineSpan title;
   final String desc;
-  final Widget? trailing;
   final bool first;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: c.rule))),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(title, style: AppType.text.copyWith(fontWeight: FontWeight.w600, color: c.text)),
-                Text(desc, style: AppType.sub.copyWith(color: c.text2)),
-              ],
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: 12),
-            Transform.translate(offset: const Offset(0, -6), child: trailing),
-          ],
+          Text.rich(title, style: AppType.text.copyWith(fontWeight: FontWeight.w600, color: c.text)),
+          Text(desc, style: AppType.sub.copyWith(color: c.text2)),
         ],
       ),
     );
@@ -171,22 +163,22 @@ class _Step extends StatelessWidget {
 enum _Field { name, age, height, nation, language, disability }
 
 extension on _Field {
-  String get label => switch (this) {
-        _Field.name => '이름',
-        _Field.age => '나이',
-        _Field.height => '대략적인 신장',
-        _Field.nation => '국적',
-        _Field.language => '사용하는 언어',
-        _Field.disability => '장애 상황 (선택)',
+  String label(S s) => switch (this) {
+        _Field.name => s.fieldName,
+        _Field.age => s.fieldAge,
+        _Field.height => s.fieldHeight,
+        _Field.nation => s.fieldNation,
+        _Field.language => s.fieldLanguage,
+        _Field.disability => s.fieldDisability,
       };
 
-  String get question => switch (this) {
-        _Field.name => '이름을 알려 주세요',
-        _Field.age => '나이를 알려 주세요',
-        _Field.height => '대략적인 신장을 알려 주세요',
-        _Field.nation => '국적을 알려 주세요',
-        _Field.language => '사용하는 언어를 알려 주세요',
-        _Field.disability => '구조대가 알아야 할 장애 상황이 있나요?',
+  String question(S s) => switch (this) {
+        _Field.name => s.askName,
+        _Field.age => s.askAge,
+        _Field.height => s.askHeight,
+        _Field.nation => s.askNation,
+        _Field.language => s.askLanguage,
+        _Field.disability => s.askDisability,
       };
 }
 
@@ -204,11 +196,11 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late final SosProfile _initial = AppScope.read(context).profile;
+  late final UserProfile _initial = AppScope.read(context).profile;
   late final _name = TextEditingController(text: _initial.name);
   late final _disability = TextEditingController(text: _initial.disability);
-  late int _age = int.tryParse(_initial.age) ?? 30;
-  late int _height = int.tryParse(_initial.height) ?? 170;
+  late int _age = _initial.age;
+  late int _height = _initial.height;
   late String _nation = _initial.nation;
   late String _language = _initial.language;
 
@@ -237,119 +229,106 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _step++);
       return;
     }
-    final s = AppScope.read(context);
-    s.setProfile(
-      SosProfile(
-        name: _name.text.trim(),
-        age: '$_age',
-        height: '$_height',
-        nation: _nation,
-        language: _language,
-        disability: _disability.text.trim(),
-      ),
-    );
+    final store = AppScope.read(context);
+    store
+      ..setProfile(
+        UserProfile(
+          name: _name.text.trim(),
+          age: _age,
+          height: _height,
+          nation: _nation,
+          language: _language,
+          disability: _disability.text.trim(),
+        ),
+      )
+      ..setSosConsent(true);
     if (widget.editing) {
-      s.setSosConsent(true);
       context.pop();
     } else {
+      store.completeOnboarding();
       context.go('/home');
     }
   }
 
-  Widget _fieldFor(_Field f, {required bool current}) {
-    return switch (f) {
-      _Field.name => FieldBlock(
-          label: f.label,
-          child: TextField(
+  Widget _fieldFor(_Field f, S s, {required bool current}) {
+    final label = f.label(s);
+    return FieldBlock(
+      label: label,
+      child: switch (f) {
+        _Field.name => TextField(
             controller: _name,
             autofocus: current && !widget.editing,
             autofillHints: const [AutofillHints.name],
             textInputAction: TextInputAction.done,
             onSubmitted: current ? (_) => _next() : null,
           ),
-        ),
-      _Field.age => FieldBlock(
-          label: f.label,
-          child: PickField(
-            label: f.label,
+        _Field.age => PickField(
+            label: label,
             value: '$_age',
-            unit: '세',
+            unit: s.unitAge,
             onTap: () async {
               final v = await showWheelSheet(
                 context,
-                title: '나이',
-                min: Dummy.ageRange.min,
-                max: Dummy.ageRange.max,
+                title: label,
+                min: UserProfile.ageRange.min,
+                max: UserProfile.ageRange.max,
                 value: _age,
-                unit: '세',
+                unit: s.unitAge,
               );
               if (v != null) setState(() => _age = v);
             },
           ),
-        ),
-      _Field.height => FieldBlock(
-          label: f.label,
-          child: PickField(
-            label: f.label,
+        _Field.height => PickField(
+            label: label,
             value: '$_height',
             unit: 'cm',
             onTap: () async {
               final v = await showWheelSheet(
                 context,
-                title: '대략적인 신장',
-                min: Dummy.heightRange.min,
-                max: Dummy.heightRange.max,
+                title: label,
+                min: UserProfile.heightRange.min,
+                max: UserProfile.heightRange.max,
                 value: _height,
                 unit: 'cm',
               );
               if (v != null) setState(() => _height = v);
             },
           ),
-        ),
-      _Field.nation => FieldBlock(
-          label: f.label,
-          child: PickField(
-            label: f.label,
+        _Field.nation => PickField(
+            label: label,
             value: _nation,
             arrow: true,
             onTap: () async {
-              final v = await showListSheet(context, title: '국적', items: Dummy.nations, value: _nation);
+              final v = await showListSheet(context, title: label, items: s.nations, value: _nation);
               if (v != null) setState(() => _nation = v);
             },
           ),
-        ),
-      _Field.language => FieldBlock(
-          label: f.label,
-          child: PickField(
-            label: f.label,
+        _Field.language => PickField(
+            label: label,
             value: _language,
             arrow: true,
             onTap: () async {
-              final v = await showListSheet(context, title: '사용하는 언어', items: Dummy.sosLanguages, value: _language);
+              final v = await showListSheet(context, title: label, items: S.sosLanguages, value: _language);
               if (v != null) setState(() => _language = v);
             },
           ),
-        ),
-      _Field.disability => FieldBlock(
-          label: f.label,
-          child: TextField(
+        _Field.disability => TextField(
             controller: _disability,
             minLines: 3,
             maxLines: 5,
-            decoration: areaDecoration(context, hint: '예: 휠체어를 사용해요, 청각장애가 있어 글로 소통해요'),
+            decoration: areaDecoration(context, hint: s.disabilityHint),
           ),
-        ),
-    };
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final s = S.of(context);
     final current = _Field.values[_step];
     // 지금 묻는 항목이 맨 위, 답한 항목은 최근 것부터 아래로 쌓여요.
-    final fields = widget.editing
-        ? _Field.values
-        : [for (var i = _step; i >= 0; i--) _Field.values[i]];
+    final fields = widget.editing ? _Field.values : [for (var i = _step; i >= 0; i--) _Field.values[i]];
     return PopScope(
       canPop: widget.editing || _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -358,8 +337,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: AppPage(
         progress: widget.editing ? null : const OnboardingProgress(step: 3),
         nav: NavBar(
-          leading: CircleIconButton(icon: AppIconKind.back, label: '뒤로', onTap: _back),
-          title: widget.editing ? '기본 정보' : null,
+          leading: CircleIconButton(icon: AppIconKind.back, label: s.back, onTap: _back),
+          title: widget.editing ? s.profileTitle : null,
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -370,23 +349,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Semantics(
                 header: true,
                 liveRegion: true,
-                child: Text(current.question, style: AppType.title.copyWith(color: c.text)),
+                child: Text(current.question(s), style: AppType.title.copyWith(color: c.text)),
               ),
               const SizedBox(height: 18),
             ],
             for (final (i, f) in fields.indexed) ...[
               if (i > 0) const SizedBox(height: 14),
-              KeyedSubtree(key: ValueKey(f), child: _fieldFor(f, current: f == current)),
+              KeyedSubtree(key: ValueKey(f), child: _fieldFor(f, s, current: f == current)),
             ],
             const SizedBox(height: 14),
-            Text(
-              widget.editing ? 'SOS를 보낼 때만 함께 전달돼요.' : 'SOS를 보낼 때만 함께 전달돼요. 입력값은 예시예요.',
-              style: AppType.sub.copyWith(color: c.text2),
-            ),
+            Text(widget.editing ? s.profileNoteEdit : s.profileNote, style: AppType.sub.copyWith(color: c.text2)),
           ],
         ),
         foot: PillButton(
-          label: widget.editing ? '저장' : (_last ? '저장하고 시작' : '다음'),
+          label: widget.editing ? s.save : (_last ? s.saveAndStart : s.next),
           onPressed: _next,
         ),
       ),

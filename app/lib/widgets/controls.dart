@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../data/models.dart';
+import '../api/contracts.dart';
+import '../i18n/strings.dart';
 import '../theme/app_type.dart';
 import '../theme/tokens.dart';
 import 'app_icon.dart';
@@ -94,9 +96,10 @@ class OnboardingProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final s = S.of(context);
     return Semantics(
-      label: '온보딩 진행',
-      value: '$total단계 중 $step단계',
+      label: s.onboardingProgress,
+      value: s.onboardingStep(step, total),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
         child: Row(
@@ -296,16 +299,30 @@ class CircleIconButton extends StatelessWidget {
 
 // ─────────────────────────── 배지와 표시 ───────────────────────────
 
+/// 위급도는 빨강의 양으로: 꽉 찬 빨강(지금 할 일) > 빨간 테두리(확인 필요) > 회색 채움(참고)
+/// > 회색 테두리(내 대상 아님) > 취소선 글자(이전 안내). 초록은 쓰지 않아요.
 class AppBadge extends StatelessWidget {
-  const AppBadge(this.text, {super.key, required this.kind});
+  const AppBadge(this.kind, {super.key, this.onRed = false});
 
-  final String text;
-  final BadgeKind kind;
+  final AlertBadge kind;
+
+  /// 빨간 카드 위에 놓일 때
+  final bool onRed;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    if (kind == BadgeKind.past) {
+    final text = S.of(context).badge(kind);
+    if (onRed) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: c.onPrimary2, width: 1.5))),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+          child: Text(text, style: AppType.tag.copyWith(color: c.onPrimary)),
+        ),
+      );
+    }
+    if (kind == AlertBadge.past) {
       return Text(
         text,
         style: AppType.tag.copyWith(
@@ -316,9 +333,9 @@ class AppBadge extends StatelessWidget {
       );
     }
     final (bg, fg, side) = switch (kind) {
-      BadgeKind.now => (c.primary, c.onPrimary, BorderSide.none),
-      BadgeKind.check => (Colors.transparent, c.primaryText, BorderSide(color: c.primaryLine, width: 1.5)),
-      BadgeKind.info => (c.infoBg, c.text, BorderSide.none),
+      AlertBadge.now => (c.primary, c.onPrimary, BorderSide.none),
+      AlertBadge.check => (Colors.transparent, c.primaryText, BorderSide(color: c.primaryLine, width: 1.5)),
+      AlertBadge.info => (c.infoBg, c.text, BorderSide.none),
       _ => (Colors.transparent, c.text2, BorderSide(color: c.muteLine)),
     };
     return DecoratedBox(
@@ -333,9 +350,10 @@ class AppBadge extends StatelessWidget {
 
 /// "시연", "예시" 표시. 점선 알약.
 class DemoTag extends StatelessWidget {
-  const DemoTag({super.key, this.text = '시연', this.onRed = false});
+  const DemoTag({super.key, this.text, this.onRed = false});
 
-  final String text;
+  /// 비우면 "시연"
+  final String? text;
 
   /// 빨간 면 위에 놓일 때
   final bool onRed;
@@ -348,7 +366,7 @@ class DemoTag extends StatelessWidget {
       painter: _DashedStadiumPainter(onRed ? c.onPrimary2 : c.muteLine),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        child: Text(text, style: AppType.tag.copyWith(color: fg, height: 1.3)),
+        child: Text(text ?? S.of(context).demo, style: AppType.tag.copyWith(color: fg, height: 1.3)),
       ),
     );
   }
@@ -379,7 +397,7 @@ class _DashedStadiumPainter extends CustomPainter {
 }
 
 /// 문장 안에 시연 표시를 넣을 때 쓰는 조각
-InlineSpan demoSpan({String text = '시연', bool onRed = false}) => WidgetSpan(
+InlineSpan demoSpan({String? text, bool onRed = false}) => WidgetSpan(
       alignment: PlaceholderAlignment.middle,
       child: DemoTag(text: text, onRed: onRed),
     );
@@ -756,9 +774,10 @@ class SosBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final title = S.of(context).sosBarTitle;
     return Semantics(
       button: true,
-      label: '구조 요청, $subtitle',
+      label: '$title, $subtitle',
       excludeSemantics: true,
       child: Pressable(
         onTap: onTap,
@@ -775,7 +794,7 @@ class SosBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('구조 요청', style: AppType.button.copyWith(color: c.onSos, fontWeight: FontWeight.w700)),
+                    Text(title, style: AppType.button.copyWith(color: c.onSos, fontWeight: FontWeight.w700)),
                     Text(
                       subtitle,
                       maxLines: 1,
@@ -793,7 +812,37 @@ class SosBar extends StatelessWidget {
   }
 }
 
-void showDemoSnack(BuildContext context, String message) {
+/// 119는 전화 앱만 열고 자동으로 걸지 않아요 (PROJECT_PLAN §5-5).
+Future<void> call119(BuildContext context) async {
+  final failed = S.of(context).cannotOpenDialer;
+  final ok = await launchUrl(Uri(scheme: 'tel', path: '119')).catchError((_) => false);
+  if (!ok && context.mounted) showSnack(context, failed);
+}
+
+/// 경로·SOS 화면 아래: 119 전화와 SOS를 늘 누를 수 있게 둬요.
+class EmergencyFoot extends StatelessWidget {
+  const EmergencyFoot({super.key, required this.sosSubtitle, required this.onSos});
+
+  final String sosSubtitle;
+  final VoidCallback onSos;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Row(
+      children: [
+        SizedBox(
+          width: 118,
+          child: PillButton(label: s.call119, variant: PillVariant.soft, fontSize: 15, onPressed: () => call119(context)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: SosBar(subtitle: sosSubtitle, onTap: onSos)),
+      ],
+    );
+  }
+}
+
+void showSnack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));

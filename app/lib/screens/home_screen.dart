@@ -1,17 +1,18 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/dummy_data.dart';
-import '../data/models.dart';
-import '../state/app_state.dart';
+import '../api/contracts.dart';
+import '../config.dart';
+import '../i18n/strings.dart';
+import '../state/app_store.dart';
 import '../theme/app_type.dart';
 import '../theme/tokens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/controls.dart';
+import '../widgets/sheets.dart';
 
-/// A-2 홈. 평상시와 산불 진행 중 두 상태를 한 화면에서 그려요.
-/// 위치 알약을 누르면 A-2a 위치 기준 목록이 알약 바로 아래로 펼쳐지고,
-/// 설정 버튼은 시연 설정 시트를 열어요.
+/// A-2 홈. 평상시, 판정 결과(배지순 카드), 위치 확인 불가, 연결 실패를 한 화면에서 그려요.
+/// 위치 알약을 누르면 위치 기준 목록이 알약 바로 아래로 펼쳐지고, 설정 버튼은 설정 시트를 열어요.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -30,18 +31,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openSettings() {
     _closeBasis();
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const DemoSettingsSheet(),
-    );
+    return showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const SettingsSheet());
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context);
+    final store = AppScope.of(context);
+    final s = S.of(context);
     final c = context.c;
-    final scenario = s.scenario;
+    final home = store.home;
     final top = MediaQuery.paddingOf(context).top;
     return PopScope(
       canPop: !_ddOpen,
@@ -54,15 +52,56 @@ class _HomeScreenState extends State<HomeScreen> {
             Column(
               children: [
                 SizedBox(height: top + _barHeight),
+                if (!store.connected && store.scenario != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(s.disconnected, style: AppType.sub.copyWith(color: c.text2)),
+                  ),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                    children: [if (scenario == null) const _Calm() else ..._active(context, scenario)],
+                    children: switch (home) {
+                      HomeLoading() => [_Centered(child: Text(s.loading, style: AppType.sub.copyWith(color: c.text2)))],
+                      HomeOffline() => [_Offline(onRetry: store.refresh)],
+                      HomeCalm() => const [_Calm()],
+                      HomeNoLocation(:final alerts) => [
+                          _UnknownCard(onChange: () => setState(() => _ddOpen = true)),
+                          _ListHeader(text: s.receivedCount(alerts.length)),
+                          for (final (i, a) in alerts.indexed)
+                            _AlertRow(
+                              alertId: a.id,
+                              badge: a.status == AlertStatus.past ? AlertBadge.past : AlertBadge.check,
+                              time: s.time(a.issuedAt),
+                              title: s.actionPhrase(a, a.instructions.firstOrNull),
+                              reason: s.locationCheckNeeded,
+                              first: i == 0,
+                            ),
+                        ],
+                      HomeReady(:final primary, :final others) => [
+                          if (primary != null) _NowCard(vm: primary),
+                          if (others.isNotEmpty) ...[
+                            _ListHeader(text: primary == null ? s.receivedCount(others.length) : s.othersCount(others.length)),
+                            for (final (i, vm) in others.indexed)
+                              _AlertRow(
+                                alertId: vm.alert.id,
+                                badge: vm.card.badge,
+                                time: s.time(vm.alert.issuedAt),
+                                title: s.actionPhrase(vm.alert, vm.instruction),
+                                reason: vm.card.reason.of(s.lang),
+                                first: i == 0,
+                              ),
+                          ],
+                        ],
+                    },
                   ),
                 ),
                 Foot(
                   child: SosBar(
-                    subtitle: scenario == null ? '내 위치와 함께 소방서로' : '혼자 대피가 어려울 때',
+                    subtitle: store.sos.isOpen
+                        ? s.sosBarOpen
+                        : home is HomeCalm
+                            ? s.sosBarCalm
+                            : s.sosBarActive,
                     onTap: () => context.push('/home/sos'),
                   ),
                 ),
@@ -71,17 +110,12 @@ class _HomeScreenState extends State<HomeScreen> {
             if (_ddOpen) ...[
               Positioned.fill(
                 child: Semantics(
-                  label: '위치 기준 닫기',
+                  label: s.close,
                   button: true,
                   child: GestureDetector(onTap: _closeBasis, child: ColoredBox(color: c.scrimLight)),
                 ),
               ),
-              Positioned(
-                left: 12,
-                right: 12,
-                top: top + 56,
-                child: _BasisDropdown(onPicked: _closeBasis),
-              ),
+              Positioned(left: 12, right: 12, top: top + 56, child: _BasisDropdown(onPicked: _closeBasis)),
             ],
             // 위치 알약 줄은 흐린 막 위에 그대로 남아요.
             Positioned(
@@ -93,11 +127,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   Flexible(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: WherePill(label: s.basisOption.pillLabel, expanded: _ddOpen, onTap: _toggleBasis),
+                      child: WherePill(label: locationLabel(store, s), expanded: _ddOpen, onTap: _toggleBasis),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  CircleIconButton(icon: AppIconKind.settings, label: '설정', onTap: _openSettings),
+                  CircleIconButton(icon: AppIconKind.settings, label: s.settings, onTap: _openSettings),
                 ],
               ),
             ),
@@ -106,29 +140,38 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
 
-  List<Widget> _active(BuildContext context, HomeScenario sc) {
+class _Centered extends StatelessWidget {
+  const _Centered({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 80), child: Center(child: child));
+}
+
+class _Offline extends StatelessWidget {
+  const _Offline({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.c;
-    return [
-      if (sc.now != null) _NowCard(action: sc.now!),
-      if (sc.unknownLocation)
-        _UnknownCard(onChangeBasis: () => setState(() => _ddOpen = true)),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(2, 24, 2, 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                sc.unknownLocation ? '받은 문자 ${sc.others.length}' : '다른 문자 ${sc.others.length}',
-                style: AppType.label.copyWith(color: c.text2),
-              ),
-            ),
-            const DemoTag(),
-          ],
-        ),
+    final s = S.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 56, 4, 0),
+      child: Column(
+        children: [
+          Text(s.serverUnreachable, textAlign: TextAlign.center, style: AppType.heading.copyWith(color: c.text)),
+          const SizedBox(height: 6),
+          Text(s.serverUnreachableSub, textAlign: TextAlign.center, style: AppType.text.copyWith(color: c.text2)),
+          const SizedBox(height: 16),
+          PillButton(label: s.retry, variant: PillVariant.soft, onPressed: onRetry),
+        ],
       ),
-      for (var i = 0; i < sc.others.length; i++) _AlertRow(item: sc.others[i], first: i == 0),
-    ];
+    );
   }
 }
 
@@ -138,6 +181,7 @@ class _Calm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final s = S.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 56, 4, 0),
       child: Column(
@@ -146,122 +190,178 @@ class _Calm extends StatelessWidget {
           const SizedBox(height: 12),
           Semantics(
             header: true,
-            child: Text('평상시입니다', textAlign: TextAlign.center, style: AppType.heading.copyWith(color: c.text)),
+            child: Text(s.calmTitle, textAlign: TextAlign.center, style: AppType.heading.copyWith(color: c.text)),
           ),
           const SizedBox(height: 6),
-          Text('받은 재난문자가 없어요.', textAlign: TextAlign.center, style: AppType.text.copyWith(color: c.text2)),
+          Text(s.calmSub, textAlign: TextAlign.center, style: AppType.text.copyWith(color: c.text2)),
         ],
       ),
     );
   }
 }
 
-/// 지금 할 일: 프라이머리 레드의 14px 카드. 아래쪽 SOS 알약과 모양·위치로 갈려요.
+/// 지금 할 일 / 확인 필요: 프라이머리 레드의 14px 카드. 아래쪽 SOS 알약과 모양·위치로 갈려요.
 class _NowCard extends StatelessWidget {
-  const _NowCard({required this.action});
+  const _NowCard({required this.vm});
 
-  final NowAction action;
+  final AlertCardVm vm;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(AppRadius.card)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon3d(Icons3d.fireSignpost, size: 48),
-          const SizedBox(height: 10),
-          Semantics(
-            header: true,
-            child: Text(action.title, style: AppType.nowTitle.copyWith(color: c.onPrimary)),
-          ),
-          const SizedBox(height: 4),
-          Text(action.meta, style: AppType.sub.copyWith(color: c.onPrimary2)),
-          const SizedBox(height: 8),
-          Text.rich(
-            TextSpan(text: '${action.note} ', children: [demoSpan(onRed: true)]),
-            style: AppType.sub.copyWith(color: c.onPrimary2),
-          ),
-          const SizedBox(height: 14),
-          PillButton(
-            label: '대피 경로 보기',
-            icon: AppIconKind.go,
-            variant: PillVariant.onRed,
-            onPressed: () => context.push('/home/alert/${action.alertId}'),
-          ),
-        ],
+    final s = S.of(context);
+    final a = vm.alert;
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(AppRadius.card)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Pressable(
+              onTap: () => context.push('/home/alert/${a.id}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon3d(Icons3d.fireSignpost, size: 48),
+                      const Spacer(),
+                      AppBadge(vm.card.badge, onRed: true),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Semantics(
+                    header: true,
+                    child: Text(s.actionTitle(a, vm.instruction), style: AppType.nowTitle.copyWith(color: c.onPrimary)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${s.risk(vm.card.riskLevel)} · ${s.official(a.officialLevel)} · ${a.sender} ${s.time(a.issuedAt)}',
+                    style: AppType.sub.copyWith(color: c.onPrimary2),
+                  ),
+                  const SizedBox(height: 8),
+                  Text.rich(
+                    TextSpan(text: '${vm.card.reason.of(s.lang)} ', children: [demoSpan(onRed: true)]),
+                    style: AppType.sub.copyWith(color: c.onPrimary2),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            PillButton(
+              label: s.seeRoute,
+              icon: AppIconKind.go,
+              variant: PillVariant.onRed,
+              onPressed: () => startRouteFlow(context),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// 실제 GPS 기준일 때: 위치 연동 전이라 내 대상인지 판정할 수 없어요.
 class _UnknownCard extends StatelessWidget {
-  const _UnknownCard({required this.onChangeBasis});
+  const _UnknownCard({required this.onChange});
 
-  final VoidCallback onChangeBasis;
+  final VoidCallback onChange;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final s = S.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: c.fill, borderRadius: BorderRadius.circular(AppRadius.card)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppBadge('확인 필요', kind: BadgeKind.check),
+          const AppBadge(AlertBadge.check),
           const SizedBox(height: 8),
-          Text('내 위치로 판정할 수 없어요', style: AppType.heading.copyWith(color: c.text)),
+          Text(s.noLocationTitle, style: AppType.heading.copyWith(color: c.text)),
           const SizedBox(height: 4),
-          Text(
-            '실제 GPS는 아직 연결 전이에요. 위치 기준을 행사장이나 도산서원으로 바꿔 보세요.',
-            style: AppType.sub.copyWith(color: c.text2),
-          ),
+          Text(s.noLocationSub, style: AppType.sub.copyWith(color: c.text2)),
           const SizedBox(height: 14),
-          PillButton(label: '위치 기준 바꾸기', variant: PillVariant.soft, onPressed: onChangeBasis),
+          PillButton(label: s.changeLocation, variant: PillVariant.soft, onPressed: onChange),
         ],
       ),
     );
   }
 }
 
-class _AlertRow extends StatelessWidget {
-  const _AlertRow({required this.item, required this.first});
+class _ListHeader extends StatelessWidget {
+  const _ListHeader({required this.text});
 
-  final AlertListItem item;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 24, 2, 4),
+        child: Row(
+          children: [
+            Expanded(child: Text(text, style: AppType.label.copyWith(color: context.c.text2))),
+            const DemoTag(),
+          ],
+        ),
+      );
+}
+
+class _AlertRow extends StatelessWidget {
+  const _AlertRow({
+    required this.alertId,
+    required this.badge,
+    required this.time,
+    required this.title,
+    required this.reason,
+    required this.first,
+  });
+
+  final String alertId;
+  final AlertBadge badge;
+  final String time;
+  final String title;
+  final String reason;
   final bool first;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
-      decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: c.rule))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final muted = badge == AlertBadge.past;
+    return Semantics(
+      button: true,
+      child: Pressable(
+        onTap: () => context.push('/home/alert/$alertId'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
+          decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: c.rule))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppBadge(item.badgeText, kind: item.badge),
-              const Spacer(),
-              Text(item.time, style: AppType.sub.copyWith(color: c.text2)),
+              Row(
+                children: [
+                  AppBadge(badge),
+                  const Spacer(),
+                  Text(time, style: AppType.sub.copyWith(color: c.text2)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                title,
+                style: muted ? AppType.sub.copyWith(color: c.text2) : AppType.text.copyWith(color: c.text),
+              ),
+              Text(reason, style: AppType.sub.copyWith(color: c.text2)),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            item.text,
-            style: item.muted ? AppType.sub.copyWith(color: c.text2) : AppType.text.copyWith(color: c.text),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// A-2a 위치 기준 고르기. 위치 알약 바로 아래로 펼쳐지고, 고르면 바로 바뀌어요.
+/// 위치 기준 고르기. 위치 알약 바로 아래로 펼쳐지고, 고르면 바로 바뀌어요.
 class _BasisDropdown extends StatelessWidget {
   const _BasisDropdown({required this.onPicked});
 
@@ -269,13 +369,13 @@ class _BasisDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context);
     final c = context.c;
+    final s = S.of(context);
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
-      label: '위치 기준',
+      label: s.settingsLocation,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
         decoration: BoxDecoration(
@@ -294,30 +394,13 @@ class _BasisDropdown extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(
-                      '어느 위치를 기준으로 볼까요?',
-                      style: AppType.heading.copyWith(fontSize: 15, color: c.text),
-                    ),
+                    child: Text(s.whichLocation, style: AppType.heading.copyWith(fontSize: 15, color: c.text)),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            for (final (i, o) in Dummy.basisOptions.indexed) ...[
-              if (i > 0) const SizedBox(height: 8),
-              SelectPill(
-                label: o.name,
-                sub: o.desc,
-                subBelow: true,
-                demo: o.demo,
-                minHeight: 60,
-                selected: s.basis == o.basis,
-                onTap: () {
-                  s.setBasis(o.basis);
-                  onPicked();
-                },
-              ),
-            ],
+            LocationOptions(onPicked: onPicked),
           ],
         ),
       ),
@@ -325,38 +408,41 @@ class _BasisDropdown extends StatelessWidget {
   }
 }
 
-/// 설정 버튼: 시연을 위한 상태 바꾸기(산불 시나리오)와 정보 고치기
-class DemoSettingsSheet extends StatelessWidget {
-  const DemoSettingsSheet({super.key});
+/// 설정: 위치 기준, 알림 위험도, 내 정보, 언어, 연결 상태
+class SettingsSheet extends StatelessWidget {
+  const SettingsSheet({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context);
+    final store = AppScope.of(context);
+    final s = S.of(context);
     final c = context.c;
-    return _SheetBody(
+    return SheetBody(
       children: [
-        Text.rich(
-          TextSpan(text: '설정 ', children: [demoSpan()]),
-          style: AppType.heading.copyWith(color: c.text),
-        ),
-        const SizedBox(height: 12),
-        Row(
+        Text.rich(TextSpan(text: '${s.settings} ', children: [demoSpan()]), style: AppType.heading.copyWith(color: c.text)),
+        const SizedBox(height: 16),
+        SectionLabel(s.settingsLocation),
+        LocationOptions(onPicked: () {}),
+        const SizedBox(height: 20),
+        SectionLabel(s.alertRisk),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('산불 시나리오', style: AppType.text.copyWith(fontWeight: FontWeight.w600, color: c.text)),
-                  Text('켜면 W4 산불 문자를 받은 상태가 돼요', style: AppType.sub.copyWith(color: c.text2)),
-                ],
+            for (final r in RiskLevel.values)
+              ChipPill(
+                label: s.riskChoice(r),
+                small: true,
+                selected: store.riskThreshold == r,
+                onTap: () => store.setRiskThreshold(r),
               ),
-            ),
-            PillToggle(label: '산불 시나리오', value: s.wildfireActive, onChanged: s.setWildfire),
           ],
         ),
+        const SizedBox(height: 4),
+        Text(s.alertRiskSub, style: AppType.sub.copyWith(color: c.text2)),
         const SizedBox(height: 20),
         PillButton(
-          label: 'SOS 기본 정보 고치기',
+          label: s.editProfile,
           variant: PillVariant.soft,
           onPressed: () {
             Navigator.of(context).pop();
@@ -365,43 +451,32 @@ class DemoSettingsSheet extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         PillButton(
-          label: '언어 다시 고르기',
+          label: s.chooseLanguageAgain,
           variant: PillVariant.soft,
           onPressed: () {
             Navigator.of(context).pop();
             context.go('/');
           },
         ),
-      ],
-    );
-  }
-}
-
-class _SheetBody extends StatelessWidget {
-  const _SheetBody({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, 28 + bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 5,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: ShapeDecoration(color: context.c.rule, shape: const StadiumBorder()),
-            ),
+        const SizedBox(height: 8),
+        PillButton(
+          label: s.clearProfile,
+          variant: PillVariant.ghost,
+          onPressed: () {
+            store.clearProfile();
+            showSnack(context, s.profileCleared);
+            Navigator.of(context).pop();
+          },
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Text(
+            s.connection(store.connected, Uri.parse(Config.baseUrl).host),
+            textAlign: TextAlign.center,
+            style: AppType.sub.copyWith(color: c.text2),
           ),
-          ...children,
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

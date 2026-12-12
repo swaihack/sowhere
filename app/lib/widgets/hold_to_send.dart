@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../i18n/strings.dart';
 import '../theme/app_type.dart';
 import '../theme/tokens.dart';
 
-/// 2초 동안 누르면 보내지는 SOS 버튼. 중간에 떼거나 손가락이 벗어나면 취소돼요.
+/// 3초 동안 누르면 보내지는 SOS 버튼 (PROJECT_PLAN §5-5). 중간에 떼거나 손가락이 벗어나면 취소돼요.
 /// 화면 읽기 사용자는 길게 누르기(두 번 탭 후 유지) 동작으로 바로 보낼 수 있어요.
 class HoldToSendButton extends StatefulWidget {
-  const HoldToSendButton({super.key, required this.onSent, this.duration = const Duration(seconds: 2)});
+  const HoldToSendButton({super.key, required this.onSent, this.duration = const Duration(seconds: 3)});
 
   final VoidCallback onSent;
   final Duration duration;
@@ -57,15 +58,16 @@ class _HoldToSendButtonState extends State<HoldToSendButton> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final s = S.of(context);
     final label = _sent
-        ? '보냈어요'
+        ? s.holdSent
         : _holding
-            ? '계속 누르고 있으세요'
-            : '길게 눌러 소방서로 보내기';
+            ? s.holdKeep
+            : s.holdToSend;
     return Semantics(
       button: true,
       label: label,
-      hint: '2초 동안 누르면 소방서로 보내져요',
+      hint: s.holdHint,
       onLongPress: _sent ? null : _complete,
       excludeSemantics: true,
       child: Listener(
