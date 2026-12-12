@@ -89,6 +89,15 @@ void main() {
     await tester.pump(const Duration(seconds: 9));
     await tester.pumpAndSettle();
     expect(find.text('새 재난문자'), findsNothing);
+
+    // 이후 단계도 새 문자마다 배너가 떠요(G5 해제 포함).
+    for (final stage in [3, 4, 5]) {
+      api.emitStage(stage);
+      await tester.pumpAndSettle();
+      expect(find.text('새 재난문자'), findsOneWidget, reason: 'G$stage');
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('route found, then a version bump marks it stale without another route call', (tester) async {

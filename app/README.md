@@ -10,11 +10,12 @@ Flutter 3.50 이상(Dart 3.14 이상)이 필요합니다.
 ```bash
 flutter pub get
 flutter run                                              # 기본 서버(ngrok 주소)에 붙어요
-flutter run --dart-define=BASE_URL=http://192.168.0.10:3000   # 다른 서버
+flutter run --dart-define=BASE_URL=https://다른-주소.ngrok-free.dev   # 다른 서버
 flutter run --dart-define=MAP=vector                     # 카카오 지도 대신 직접 그린 지도
 ```
 
 - 기본 서버 주소는 `lib/config.dart`의 ngrok 주소입니다. 모든 요청에 `ngrok-skip-browser-warning` 헤더를 붙여요.
+- 기기에서는 `https://` 주소만 됩니다. `http://` 주소(같은 와이파이의 노트북 등)는 iOS ATS와 Android 평문 통신 차단에 막혀요.
 - 시나리오 진행(START, NEXT, RESET)은 서버의 `/control` 화면에서 합니다. 앱은 `/api/control`을 부르지 않아요.
 - 앱 안에는 카카오·AI 키가 없습니다. 지도는 서버의 `/map` 페이지를 WebView로 띄워요.
   **카카오 개발자 콘솔에서 ngrok 도메인을 JavaScript 키의 사이트 도메인으로 등록해야** 지도 타일이 나옵니다.
