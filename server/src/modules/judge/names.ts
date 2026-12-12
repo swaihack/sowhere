@@ -3,6 +3,10 @@ import type { Region, Target } from "../../contracts";
 // 시나리오에 쓰는 지명만 둔다. 없는 이름은 한글 그대로 쓴다.
 const EN: Record<string, string> = {
   안동시: "Andong-si",
+  길안면: "Giran-myeon",
+  묵계리: "Mukgye-ri",
+  백자리: "Baekja-ri",
+  천지리: "Cheonji-ri",
   도산면: "Dosan-myeon",
   예안면: "Yean-myeon",
   동부리: "Dongbu-ri",

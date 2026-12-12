@@ -27,7 +27,7 @@ curl -s -H "$A" "https://apis-navi.kakaomobility.com/v1/directions?origin=128.83
 # 3) 도보 경로
 curl -s -H "$A" "https://dapi.kakao.com/v2/routing/walk?start_x=128.83&start_y=36.70&end_x=128.84&end_y=36.71" | jq '.status, .route.properties'
 ```
-위 좌표는 도산면·안동 시내 근처의 대략값이다. 2번이나 3번이 안 되면 바로 전원에게 알린다. 그 이동수단은 저장 경로로만 시연한다.
+위 좌표는 안동 근처의 대략값이다. 2번이나 3번이 안 되면 바로 전원에게 알린다. 그 이동수단은 저장 경로로만 시연한다.
 
 ## 3. B-2 기기 등록·푸시
 
@@ -67,12 +67,13 @@ return doc ? { sigungu: doc.region_2depth_name || null, eupmyeon: doc.region_3de
 ```
 
 **테스트 (E1b)**: 시나리오 JSON을 단계대로 적용한 상태를 만들어 비교한다.
-- PROJECT_PLAN §7-6 배지 표 (5단계 × 2위치), 위험도·푸시 표 (5문자 × 2위치 × "높음만")
+- 시연 시나리오: PROJECT_PLAN §7-4 경로와 §7-6 배지·위험도·푸시 표 (`route/wildfire.test.ts`)
+- 판정 규칙: 리마다 집결지가 갈리는 테스트 전용 시나리오(`judge/testing/wildfire.ts`)
 - 경계: `riNumbered`, `region.ri = null`, `region.eupmyeon = null`, 위치 없음(알림을 보내야 함), 안동시 밖 기기(보내지 않음)
-- W5 후 seowon의 W3 이유 문구가 W4가 아니라 **W5 문자**를 가리키는지
+- 해제 뒤 지난 안내의 이유가 내게 해당하는 문자를 가리키는지
 - 실행: `node --import tsx --test src/modules/judge/rules.test.ts`
 
-**Preset 실측 (H2)**: BE-A 좌표를 기다리지 않고 Kakao 주소 검색으로 얻은 좌표로 먼저 확인한다. 동부리·토계리가 아니면 사람에게 알린다 (위험도 9).
+**Preset 실측**: 만휴정 좌표가 Kakao에서 길안면 묵계리로 나오는 것을 확인했다 (2026-12-12).
 
 ## 5. B-4 대피 경로 엔진
 
@@ -126,17 +127,17 @@ return doc ? { sigungu: doc.region_2depth_name || null, eupmyeon: doc.region_3de
 ## 6. 테스트 명령
 ```bash
 B=localhost:3000/api; J='content-type: application/json'
-curl -s -X POST $B/devices -H "$J" -d '{"token":"test","platform":"android","lang":"ko","riskThreshold":"HIGH","usePreset":"venue"}'
-curl -s -X POST $B/judge -H "$J" -d '{"usePreset":"venue"}' | jq '.cards[] | {alertId, badge, riskLevel}'
+curl -s -X POST $B/devices -H "$J" -d '{"token":"test","platform":"android","lang":"ko","riskThreshold":"HIGH","usePreset":"manhyujeong"}'
+curl -s -X POST $B/judge -H "$J" -d '{"usePreset":"manhyujeong"}' | jq '.cards[] | {alertId, badge, riskLevel}'
 curl -s -X POST $B/judge -H "$J" -d '{}' -o /dev/null -w '%{http_code}\n'   # 400
-curl -s -X POST $B/routes -H "$J" -d '{"usePreset":"venue","mode":"CAR"}' | jq '{status, isAlternative, destination: .destination.name, decidedBy, reason, notices}'
+curl -s -X POST $B/routes -H "$J" -d '{"usePreset":"manhyujeong","mode":"CAR"}' | jq '{status, isAlternative, destination: .destination.name, decidedBy, reason, notices}'
 ```
 
 ## 7. 완료 기준
 - [ ] 길찾기 API 2종의 사용 가능 여부를 H1까지 공유
 - [ ] Android 실기기 푸시 수신, 영어 기기는 영어로 수신
-- [ ] "높음만" 기기가 W1은 받지 않고 W5 해제는 받음
+- [ ] "높음만" 기기가 G1은 받지 않고 G5 해제는 받음
 - [ ] 배지·위험도·푸시 표 전체 통과
 - [ ] 예상 경로 표 통과, 위험 구역을 지나는 경로가 한 번도 반환되지 않음
 - [ ] 대안 안내 때 `isAlternative`·`official`·`notices` 가 모두 채워짐
-- [ ] Kakao·Cerebras 키를 비워도 시연 위치 2곳에서 오류 없이 응답
+- [ ] Kakao·Cerebras 키를 비워도 만휴정에서 오류 없이 응답

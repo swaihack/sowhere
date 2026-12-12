@@ -1,8 +1,6 @@
-// 실험 E1b: PROJECT_PLAN §7-6 표 검증
+// 판정 규칙 검증. 리마다 집결지가 갈리는 상황까지 보기 위해 테스트 전용 시나리오를 쓴다.
 // 실행: node --import tsx --test src/modules/judge/rules.test.ts
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
 import type { Region, RiskLevel, Scenario } from "../../contracts";
 import { cardOf, shouldPush, sortCards, verdictOf } from "./rules";
@@ -38,10 +36,8 @@ const judgeAt = (sc: Scenario, stage: number, region: Region) => {
   return { alerts, cards: sortCards(alerts.map((a) => cardOf(a, region, alerts)), alerts) };
 };
 
-// BE-A가 실제 시나리오를 채우면 같은 표로 함께 검증한다.
+// 실제 시연 시나리오는 route/wildfire.test.ts 에서 검증한다.
 const sources: [string, Scenario][] = [["테스트 시나리오", wildfire]];
-const real = path.resolve("data/scenarios/wildfire.json");
-if (fs.existsSync(real)) sources.push(["wildfire.json", JSON.parse(fs.readFileSync(real, "utf-8")) as Scenario]);
 
 for (const [label, sc] of sources) {
   for (const preset of sc.presets) {

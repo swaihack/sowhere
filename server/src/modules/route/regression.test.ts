@@ -163,3 +163,28 @@ test("긴 경로 여러 개를 비교해도 서버를 오래 멈추지 않는다
   await go(s, deps({ car }));
   assert.ok(performance.now() - t < 1000, `${Math.round(performance.now() - t)}ms`);
 });
+
+test("안전한 후보가 모두 같은 정체를 지나면 옆길을 찾아 추천한다", async () => {
+  const unit = (m: number, side: number): LatLngTuple => {
+    const p = { x: (S1[1] - VENUE[1]) * 111_320 * COS, y: (S1[0] - VENUE[0]) * 110_540 };
+    const len = Math.hypot(p.x, p.y);
+    return off(VENUE, (p.x * m - p.y * side) / len, (p.y * m + p.x * side) / len);
+  };
+  const total = lengthM([VENUE, S1]);
+  const s = w3();
+  s.roadConditions = [{
+    id: "J", name: { ko: "", en: "" }, kind: "CONGESTED", speedKmh: 3, source: "SCENARIO",
+    polyline: [unit(1800, 0), unit(2000, 0), unit(2200, 0)],
+  }];
+  // 기본 호출은 정체를 지나는 길만 준다. 경유지가 정체 바로 옆일 때만 옆길을 준다.
+  const car: RouteApi["car"] = async (a, b, o = {}) => {
+    if (Math.abs(b[0] - S1[0]) > 1e-9) return ok([]);
+    const via = o.via?.[0];
+    if (!via) return ok([raw([a, b]), raw([a, unit(total / 4, 600), unit(1500, 0), b])]);
+    if (lengthM([via, unit(2000, 0)]) > 600) return ok([]);
+    return ok([raw([a, unit(1500, 0), unit(1500, 200), unit(2500, 200), unit(2500, 0), b])]);
+  };
+  const r = await go(s, deps({ car }));
+  assert.equal(r.route!.congested.length, 0);
+  assert.ok(r.others.some((o) => o.congested.length > 0 && o.distanceM < r.route!.distanceM));
+});

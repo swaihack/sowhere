@@ -3,9 +3,11 @@ import type { AlertView, JudgeCard, Lang, OfficialLevel, ScenarioState } from ".
 
 const LEVEL_EN: Record<OfficialLevel, string> = { 위급재난: "Critical", 긴급재난: "Emergency", 안전안내: "Advisory" };
 
-const cut = (s: string) => {
+// 영어는 같은 내용도 글자 수가 많다. 100자에서 자르면 집결지 이름이 사라진다.
+const MAX_BODY: Record<Lang, number> = { ko: 100, en: 200 };
+const cut = (s: string, lang: Lang) => {
   const chars = [...s];
-  return chars.length > 100 ? chars.slice(0, 100).join("") + "…" : s;
+  return chars.length > MAX_BODY[lang] ? chars.slice(0, MAX_BODY[lang]).join("") + "…" : s;
 };
 
 export function buildMessage(
@@ -18,7 +20,7 @@ export function buildMessage(
       title: en
         ? `[DEMO][${LEVEL_EN[alert.officialLevel]}] ${alert.sender}`
         : `[시연][${alert.officialLevel}] ${alert.sender}`,
-      body: cut(en ? alert.summary.en : alert.text.replace(/^\[시연\]\s*/, "")),
+      body: cut(en ? alert.summary.en : alert.text.replace(/^\[시연\]\s*/, ""), lang),
     },
     data: {
       type: "ALERT",
