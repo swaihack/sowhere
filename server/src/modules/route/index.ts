@@ -10,6 +10,7 @@ import { judgeRegion, parseLocation, resolveRegion } from "../judge";
 import { InputError, StateError } from "../judge/errors";
 import { getScenarios } from "../scenario";
 import { baseRoutes, backtrackRatio, detourRoutes, fallbackRoutes, kakaoApi, type RouteApi } from "./candidates";
+import { replayApi } from "./replay";
 import { congestion, isFull, occupancyPct, sameRoute } from "./cost";
 import { alternativeShelters, arrivedPlace, officialPlace, shelterOf } from "./destination";
 import { distM, overlapRuns } from "./geo";
@@ -31,7 +32,8 @@ export interface RouteDeps {
 }
 
 const defaultDeps: RouteDeps = {
-  api: kakaoApi,
+  // 시연은 녹음한 응답을 쓴다. 실제 길찾기는 ROUTE_API=kakao.
+  api: process.env.ROUTE_API === "kakao" ? kakaoApi : replayApi(),
   choose: chooseRoute,
   saved: (id) => getScenarios().find((s) => s.id === id)?.fallbackRoutes ?? [],
 };
