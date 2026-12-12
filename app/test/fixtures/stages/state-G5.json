@@ -1,0 +1,558 @@
+{
+  "version": 11,
+  "scenarioId": "wildfire",
+  "scenarioTitle": "길안면 산불",
+  "stageIndex": 4,
+  "totalStages": 5,
+  "nextStageLabel": null,
+  "alerts": [
+    {
+      "id": "G5",
+      "sender": "안동시",
+      "recipientSigungu": [
+        "안동시"
+      ],
+      "officialLevel": "안전안내",
+      "disasterType": "산불",
+      "text": "[시연] 길안면 일대 산불의 주불 진화가 완료되어 백자리·묵계리 대피명령과 충효로 통제를 해제합니다. 잔불에 주의하시기 바랍니다. [안동시]",
+      "isVirtual": true,
+      "isCorrection": false,
+      "supersedes": [
+        "G1-1",
+        "G3-1",
+        "G4-1"
+      ],
+      "instructions": [
+        {
+          "id": "G5-1",
+          "targets": [
+            {
+              "sigungu": "안동시",
+              "eupmyeon": "길안면",
+              "ri": "백자리",
+              "riNumbered": false
+            },
+            {
+              "sigungu": "안동시",
+              "eupmyeon": "길안면",
+              "ri": "묵계리",
+              "riNumbered": false
+            }
+          ],
+          "targetGroups": [
+            "주민",
+            "방문객"
+          ],
+          "action": "LIFT",
+          "mode": "안내",
+          "destination": null,
+          "destinationVague": false,
+          "roadControl": null,
+          "evidence": "백자리·묵계리 대피명령과 충효로 통제를 해제합니다",
+          "status": "ACTIVE",
+          "supersededByAlertId": null
+        }
+      ],
+      "summaryFallback": {
+        "ko": "길안면 산불의 큰불이 잡혀 백자리·묵계리 대피명령과 충효로 통제가 풀렸어요. 잔불을 조심하세요.",
+        "en": "The main fire in Giran-myeon (길안면) is out. The evacuation order and road closure are lifted. Watch out for remaining embers."
+      },
+      "status": "ACTIVE",
+      "issuedAt": "2026-12-12T17:13:16.510Z",
+      "summary": {
+        "ko": "길안면 일대 산불 주불 진화로 백자리·묵계리 대피명령과 충효로 통제가 해제되었습니다. 잔불에 주의해 주세요.",
+        "en": "The main fire in Giran-myeon (길안면) has been extinguished, lifting evacuation orders for Baekja-ri (백자리) and Mukgye-ri (묵계리) and road controls on Chunghyo-ro (충효로). Please be careful of residual embers."
+      },
+      "summarySource": "AI",
+      "extraction": {
+        "source": "AI",
+        "instructions": [
+          {
+            "targets": [
+              {
+                "sigungu": "안동시",
+                "eupmyeon": "길안면",
+                "ri": "백자리",
+                "riNumbered": false
+              },
+              {
+                "sigungu": "안동시",
+                "eupmyeon": "길안면",
+                "ri": "묵계리",
+                "riNumbered": false
+              }
+            ],
+            "targetGroups": [],
+            "action": "LIFT",
+            "mode": "안내",
+            "destinationName": null,
+            "destinationVague": false,
+            "evidence": "백자리·묵계리 대피명령과 충효로 통제를 해제합니다."
+          }
+        ],
+        "isCorrection": false,
+        "matchesReviewed": false
+      }
+    },
+    {
+      "id": "G4",
+      "sender": "안동시",
+      "recipientSigungu": [
+        "안동시"
+      ],
+      "officialLevel": "긴급재난",
+      "disasterType": "산불",
+      "text": "[시연] 산불로 길안면 묵계리 충효로 일부 구간을 전면 통제합니다. 묵계리 주민과 방문객은 통제 구간으로 진입하지 마시기 바랍니다. [안동시]",
+      "isVirtual": true,
+      "isCorrection": false,
+      "supersedes": [],
+      "instructions": [
+        {
+          "id": "G4-1",
+          "targets": [
+            {
+              "sigungu": "안동시",
+              "eupmyeon": "길안면",
+              "ri": "묵계리",
+              "riNumbered": false
+            }
+          ],
+          "targetGroups": [
+            "주민",
+            "방문객"
+          ],
+          "action": "AVOID_ROAD",
+          "mode": "명령",
+          "destination": null,
+          "destinationVague": false,
+          "roadControl": {
+            "id": "RC-G4-1",
+            "name": "충효로 일부 구간",
+            "type": "전면",
+            "polyline": [
+              [
+                36.42625,
+                128.91275
+              ],
+              [
+                36.42714,
+                128.91294
+              ],
+              [
+                36.42801,
+                128.91326
+              ],
+              [
+                36.42889,
+                128.91352
+              ],
+              [
+                36.42975,
+                128.91322
+              ],
+              [
+                36.43038,
+                128.91244
+              ],
+              [
+                36.43093,
+                128.91155
+              ],
+              [
+                36.43148,
+                128.91066
+              ],
+              [
+                36.43202,
+                128.90977
+              ],
+              [
+                36.43263,
+                128.90895
+              ],
+              [
+                36.43333,
+                128.90824
+              ],
+              [
+                36.43401,
+                128.9075
+              ],
+              [
+                36.43461,
+                128.90667
+              ],
+              [
+                36.43521,
+                128.90584
+              ],
+              [
+                36.43581,
+                128.905
+              ],
+              [
+                36.43631,
+                128.90408
+              ]
+            ]
+          },
+          "evidence": "묵계리 주민과 방문객은 통제 구간으로 진입하지 마시기 바랍니다",
+          "status": "SUPERSEDED",
+          "supersededByAlertId": "G5"
+        }
+      ],
+      "summaryFallback": {
+        "ko": "산불로 길안면 묵계리의 충효로 일부 구간이 전면 통제됐어요. 통제 구간으로 들어가지 마세요.",
+        "en": "Do not enter the closed part of Chunghyo-ro (충효로) in Mukgye-ri (묵계리). It is closed because of the wildfire."
+      },
+      "status": "PAST",
+      "issuedAt": "2026-12-12T17:13:15.007Z",
+      "summary": {
+        "ko": "산불로 길안면 묵계리 충효로 일부 구간이 전면 통제됩니다. 묵계리 주민과 방문객은 통제 구간으로 진입하지 마세요.",
+        "en": "Part of Chunghyo-ro in Mukgye-ri, Giran-myeon is fully closed due to a wildfire. Residents and visitors of Mukgye-ri must not enter the closed section."
+      },
+      "summarySource": "AI",
+      "extraction": {
+        "source": "AI",
+        "instructions": [
+          {
+            "targets": [
+              {
+                "sigungu": "안동시",
+                "eupmyeon": "길안면",
+                "ri": "묵계리",
+                "riNumbered": false
+              }
+            ],
+            "targetGroups": [
+              "주민",
+              "방문객"
+            ],
+            "action": "AVOID_ROAD",
+            "mode": "명령",
+            "destinationName": null,
+            "destinationVague": false,
+            "evidence": "산불로 길안면 묵계리 충효로 일부 구간을 전면 통제합니다. 묵계리 주민과 방문객은 통제 구간으로 진입하지 마시기 바랍니다."
+          }
+        ],
+        "isCorrection": false,
+        "matchesReviewed": true
+      }
+    },
+    {
+      "id": "G3",
+      "sender": "안동시",
+      "recipientSigungu": [
+        "안동시"
+      ],
+      "officialLevel": "긴급재난",
+      "disasterType": "산불",
+      "text": "[시연] (대피장소 변경) 산불 확산 우려로 길안면 묵계리 주민과 방문객의 대피장소를 길안중학교에서 안동체육관으로 변경합니다. [안동시]",
+      "isVirtual": true,
+      "isCorrection": true,
+      "supersedes": [
+        "G2-1"
+      ],
+      "instructions": [
+        {
+          "id": "G3-1",
+          "targets": [
+            {
+              "sigungu": "안동시",
+              "eupmyeon": "길안면",
+              "ri": "묵계리",
+              "riNumbered": false
+            }
+          ],
+          "targetGroups": [
+            "주민",
+            "방문객"
+          ],
+          "action": "EVACUATE",
+          "mode": "명령",
+          "destination": {
+            "id": "S2",
+            "name": "안동체육관",
+            "nameEn": "Andong Gymnasium",
+            "address": "경북 안동시 운흥동 300-1",
+            "lat": 36.5598,
+            "lng": 128.72812,
+            "note": null
+          },
+          "destinationVague": false,
+          "roadControl": null,
+          "evidence": "길안면 묵계리 주민과 방문객의 대피장소를 길안중학교에서 안동체육관으로 변경합니다",
+          "status": "SUPERSEDED",
+          "supersededByAlertId": "G5"
+        }
+      ],
+      "summaryFallback": {
+        "ko": "길안면 묵계리 주민과 방문객의 대피장소가 안동체육관으로 바뀌었어요. 길안중학교로 가지 마세요.",
+        "en": "Shelter changed: go to Andong Gymnasium (안동체육관), not Giran Middle School (길안중학교). This is for Mukgye-ri (묵계리)."
+      },
+      "status": "PAST",
+      "issuedAt": "2026-12-12T17:13:12.939Z",
+      "summary": {
+        "ko": "산불 확산 우려로 길안면 묵계리 주민과 방문객의 대피장소가 안동체육관으로 변경되었습니다. 안동체육관으로 이동해 주세요.",
+        "en": "The evacuation site for residents and visitors in Mukgye-ri, Giran-myeon has been changed to Andong Gymnasium (안동체육관) due to wildfire concerns. Please move to Andong Gymnasium."
+      },
+      "summarySource": "AI",
+      "extraction": {
+        "source": "AI",
+        "instructions": [
+          {
+            "targets": [
+              {
+                "sigungu": "안동시",
+                "eupmyeon": "길안면",
+                "ri": "묵계리",
+                "riNumbered": false
+              }
+            ],
+            "targetGroups": [
+              "주민",
+              "방문객"
+            ],
+            "action": "EVACUATE",
+            "mode": "명령",
+            "destinationName": "안동체육관",
+            "destinationVague": false,
+            "evidence": "대피장소를 길안중학교에서 안동체육관으로 변경합니다"
+          }
+        ],
+        "isCorrection": true,
+        "matchesReviewed": true
+      }
+    },
+    {
+      "id": "G2",
+      "sender": "안동시",
+      "recipientSigungu": [
+        "안동시"
+      ],
+      "officialLevel": "긴급재난",
+      "disasterType": "산불",
+      "text": "[시연] (대피명령 발령) 산불이 강풍으로 확산 중입니다. 길안면 묵계리 주민과 방문객은 지금 즉시 길안중학교로 대피하시기 바랍니다. [안동시]",
+      "isVirtual": true,
+      "isCorrection": false,
+      "supersedes": [],
+      "instructions": [
+        {
+          "id": "G2-1",
+          "targets": [
+            {
+              "sigungu": "안동시",
+              "eupmyeon": "길안면",
+              "ri": "묵계리",
+              "riNumbered": false
+            }
+          ],
+          "targetGroups": [
+            "주민",
+            "방문객"
+          ],
+          "action": "EVACUATE",
+          "mode": "명령",
+          "destination": {
+            "id": "S1",
+            "name": "길안중학교",
+            "nameEn": "Giran Middle School",
+            "address": "경북 안동시 길안면 천지리 731-1",
+            "lat": 36.45904,
+            "lng": 128.89461,
+            "note": null
+          },
+          "destinationVague": false,
+          "roadControl": null,
+          "evidence": "길안면 묵계리 주민과 방문객은 지금 즉시 길안중학교로 대피하시기 바랍니다",
+          "status": "SUPERSEDED",
+          "supersededByAlertId": "G3"
+        }
+      ],
+      "summaryFallback": {
+        "ko": "산불이 강풍으로 번지고 있어요. 길안면 묵계리 주민과 방문객은 지금 바로 길안중학교로 대피하세요.",
+        "en": "Evacuate to Giran Middle School (길안중학교) now. This is for everyone in Mukgye-ri (묵계리). A wildfire is spreading fast."
+      },
+      "status": "PAST",
+      "issuedAt": "2026-12-12T17:13:11.092Z",
+      "summary": {
+        "ko": "강풍으로 산불이 확산 중입니다. 길안면 묵계리 주민과 방문객은 즉시 길안중학교로 대피하세요.",
+        "en": "The wildfire is spreading due to strong winds. Residents and visitors in Mukgye-ri (묵계리) must evacuate to Giran Middle School (길안중학교) immediately."
+      },
+      "summarySource": "AI",
+      "extraction": {
+        "source": "AI",
+        "instructions": [
+          {
+            "targets": [
+              {
+                "sigungu": "안동시",
+                "eupmyeon": "길안면",
+                "ri": "묵계리",
+                "riNumbered": false
+              }
+            ],
+            "targetGroups": [
+              "주민",
+              "방문객"
+            ],
+            "action": "EVACUATE",
+            "mode": "명령",
+            "destinationName": "길안중학교",
+            "destinationVague": false,
+            "evidence": "길안면 묵계리 주민과 방문객은 지금 즉시 길안중학교로 대피하시기 바랍니다."
+          }
+        ],
+        "isCorrection": false,
+        "matchesReviewed": true
+      }
+    },
+    {
+      "id": "G1",
+      "sender": "안동시",
+      "recipientSigungu": [
+        "안동시"
+      ],
+      "officialLevel": "긴급재난",
+      "disasterType": "산불",
+      "text": "[시연] 의성에서 번진 산불이 길안면 백자리로 확산 중입니다. 백자리 주민과 방문객은 안전한 곳으로 대피 바랍니다. [안동시]",
+      "isVirtual": true,
+      "isCorrection": false,
+      "supersedes": [],
+      "instructions": [
+        {
+          "id": "G1-1",
+          "targets": [
+            {
+              "sigungu": "안동시",
+              "eupmyeon": "길안면",
+              "ri": "백자리",
+              "riNumbered": false
+            }
+          ],
+          "targetGroups": [
+            "주민",
+            "방문객"
+          ],
+          "action": "EVACUATE",
+          "mode": "권고",
+          "destination": null,
+          "destinationVague": true,
+          "roadControl": null,
+          "evidence": "백자리 주민과 방문객은 안전한 곳으로 대피 바랍니다",
+          "status": "SUPERSEDED",
+          "supersededByAlertId": "G5"
+        }
+      ],
+      "summaryFallback": {
+        "ko": "산불이 길안면 백자리로 번지고 있어요. 백자리 주민과 방문객은 대피하세요. 집결지는 아직 정해지지 않았어요.",
+        "en": "A wildfire is spreading to Baekja-ri (백자리). Residents and visitors there should evacuate. No shelter has been named yet."
+      },
+      "status": "PAST",
+      "issuedAt": "2026-12-12T17:13:10.001Z",
+      "summary": {
+        "ko": "의성에서 번진 산불이 길안면 백자리로 확산 중입니다. 백자리 주민과 방문객은 안전한 곳으로 대피해 주세요. 집결지는 아직 정해지지 않았어요.",
+        "en": "A wildfire spreading from Uiseong is expanding to Baekja-ri in Giran-myeon. Residents and visitors in Baekja-ri should evacuate to a safe place. No shelter has been named yet."
+      },
+      "summarySource": "AI",
+      "extraction": {
+        "source": "AI",
+        "instructions": [
+          {
+            "targets": [
+              {
+                "sigungu": "안동시",
+                "eupmyeon": "길안면",
+                "ri": "백자리",
+                "riNumbered": false
+              }
+            ],
+            "targetGroups": [
+              "주민",
+              "방문객"
+            ],
+            "action": "EVACUATE",
+            "mode": "권고",
+            "destinationName": null,
+            "destinationVague": true,
+            "evidence": "백자리 주민과 방문객은 안전한 곳으로 대피 바랍니다."
+          }
+        ],
+        "isCorrection": false,
+        "matchesReviewed": true
+      }
+    }
+  ],
+  "presets": [
+    {
+      "id": "manhyujeong",
+      "name": "만휴정",
+      "nameEn": "Manhyujeong Pavilion",
+      "lat": 36.41045,
+      "lng": 128.90985,
+      "region": {
+        "sigungu": "안동시",
+        "eupmyeon": "길안면",
+        "ri": "묵계리"
+      }
+    }
+  ],
+  "shelters": [
+    {
+      "id": "S1",
+      "name": "길안중학교",
+      "nameEn": "Giran Middle School",
+      "address": "경북 안동시 길안면 천지리 731-1",
+      "lat": 36.45904,
+      "lng": 128.89461,
+      "note": null,
+      "capacity": 300,
+      "capacitySource": "SCENARIO",
+      "registered": false
+    },
+    {
+      "id": "S2",
+      "name": "안동체육관",
+      "nameEn": "Andong Gymnasium",
+      "address": "경북 안동시 운흥동 300-1",
+      "lat": 36.5598,
+      "lng": 128.72812,
+      "note": null,
+      "capacity": 1000,
+      "capacitySource": "SCENARIO",
+      "registered": false
+    }
+  ],
+  "hazards": [],
+  "roadConditions": [],
+  "occupancies": [
+    {
+      "placeId": "S1",
+      "current": 0,
+      "source": "SCENARIO"
+    },
+    {
+      "placeId": "S2",
+      "current": 300,
+      "source": "SCENARIO"
+    }
+  ],
+  "available": [
+    {
+      "id": "wildfire",
+      "title": "길안면 산불",
+      "stageLabels": [
+        "백자리 산불 (만휴정은 대상 아님)",
+        "묵계리 대피명령 (길안중학교)",
+        "대피장소 변경 (안동체육관)",
+        "충효로 전면 통제 (고립)",
+        "대피명령·통제 해제"
+      ]
+    }
+  ],
+  "stats": {
+    "sockets": 0,
+    "devices": 0
+  },
+  "updatedAt": "2026-12-12T17:13:16.510Z"
+}
