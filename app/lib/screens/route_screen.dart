@@ -222,7 +222,7 @@ class _RouteScreenState extends State<RouteScreen> {
           label: s.otherRoutes,
           child: InfoCard(rows: [
             for (final (i, o) in res.others.indexed)
-              ('${i + 2}', '${s.distance(o.distanceM)} · ${s.minutes(o.durationMin)}'),
+              (s.routeNumber(i + 2), '${s.distance(o.distanceM)} · ${s.minutes(o.durationMin)}'),
           ]),
         ),
       if (!stale) ...[

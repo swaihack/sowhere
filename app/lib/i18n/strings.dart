@@ -281,6 +281,7 @@ class S {
       capacity == null ? _t('현재 $current명', '$current people now') : _t('$current / $capacity명', '$current / $capacity people');
   String get occupancyUnknown => _t('수용 인원 정보 없음', 'No capacity info');
   String get otherRoutes => _t('다른 경로', 'Other routes');
+  String routeNumber(int n) => _t('경로 $n', 'Route $n');
   String get notices => _t('알아 둘 것', 'Notes');
   String get research => _t('다시 찾기', 'Search again');
   String get staleTitle => _t('대피 정보가 바뀌었어요', 'Evacuation info changed');
