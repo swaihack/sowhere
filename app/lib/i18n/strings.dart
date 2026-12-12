@@ -16,7 +16,7 @@ class S {
   String _t(String ko, String en) => this.ko ? ko : en;
 
   // ─────────────────────────── 공통 ───────────────────────────
-  String get appTitle => _t('그래서, 어디로?', 'So, where to?');
+  String get appTitle => _t('레벤', '레벤');
   String get demo => _t('시연', 'Demo');
   String get demoData => _t('시연 데이터', 'Demo data');
   String get example => _t('예시', 'Example');

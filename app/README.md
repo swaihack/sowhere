@@ -1,6 +1,6 @@
-# 그래서, 어디로? (sowhere) · Flutter 앱
+# 레벤 (sowhere) · Flutter 앱
 
-재난문자 대응 앱 "그래서, 어디로?"의 Flutter 앱입니다.
+재난문자 대응 앱 "레벤"의 Flutter 앱입니다.
 `server/`의 시연 서버(API_SPEC.md)에 붙어서 재난문자 판정, 대피 경로, AI 상담, 가상 관제 SOS를 보여 줍니다.
 
 ## 실행

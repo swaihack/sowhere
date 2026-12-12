@@ -25,7 +25,7 @@ Future<void> main() async {
   await store.start();
 }
 
-/// 그래서, 어디로? (sowhere). 라이트 모드만 지원해요.
+/// 레벤 (sowhere). 라이트 모드만 지원해요.
 class SowhereApp extends StatefulWidget {
   const SowhereApp({super.key, required this.store});
 
@@ -49,7 +49,7 @@ class _SowhereAppState extends State<SowhereApp> {
     return AppScope(
       store: widget.store,
       child: MaterialApp.router(
-        title: '그래서, 어디로?',
+        title: '레벤',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         themeMode: ThemeMode.light,

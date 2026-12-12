@@ -1,5 +1,5 @@
 name: sowhere
-description: "그래서, 어디로? 재난문자 대응 앱 화면 초안 (Flutter)"
+description: "레벤. 재난문자 대응 앱 화면 초안 (Flutter)"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
