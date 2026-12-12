@@ -15,16 +15,17 @@ button{font:inherit;padding:8px 15px;border:1px solid #b5c4ca;border-radius:6px;
 nav{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.err{color:#b3261e;min-height:24px}textarea{width:100%;height:120px;font:12px monospace}
 </style></head><body><main>
 <h1>재난문자 정답 쓰기</h1><p class="muted">문자만 보고 답해 주세요. AI가 뭐라고 했는지는 일부러 보여 주지 않습니다. 자동 저장되고, 중간에 멈춰도 됩니다.</p>
-<details open><summary>답 쓰는 기준</summary><ul>
-<li><b>지시 나누기</b>: 가는 곳이 다르면 지시를 따로 만듭니다. 대상이 여러 곳이어도 가는 곳이 같으면 하나입니다.</li>
-<li><b>방식</b>: "대피명령", "변경합니다"처럼 강제면 <b>명령</b>, "바랍니다"·"자제"만 있으면 <b>권고</b>, 알려 주기만 하면 <b>안내</b>.</li>
-<li><b>대상</b>: <code>길안면 백자리, 금곡리</code>처럼 씁니다. 시·군 전체면 비워 둡니다. 원문에 면이 없으면 리만 씁니다.</li>
-<li><b>가는 곳</b>: 원문에서 이름을 드래그하고 "선택한 글자 넣기"를 누릅니다. "안전한 곳"처럼 이름이 없으면 "정해지지 않음"을 고릅니다.</li>
+<details open><summary>답 쓰는 기준 (AI에게 준 규칙과 같습니다)</summary><ul>
+<li><b>지시 나누기</b>: 가는 곳이나 할 일이 다르면 나눕니다. 대상이 여러 곳이어도 가는 곳이 같으면 하나입니다. 해제는 지역이 여러 곳이어도 하나입니다.</li>
+<li><b>덧붙인 주의는 빼기</b>: "안전에 유의", "마스크 착용", "상비약 지참", "잔불 주의"는 따로 지시로 만들지 않습니다. 문자 전체가 그런 내용뿐이면 "정보만" 하나로 씁니다.</li>
+<li><b>방식</b>: 말투가 아니라 강도로 고릅니다. "대피명령", 대피 장소 변경, "전면 통제"는 "바랍니다"로 끝나도 <b>명령</b>. 강제 표현 없이 "바랍니다"·"자제"만 있으면 <b>권고</b>. 알림과 해제는 <b>안내</b>.</li>
+<li><b>대상</b>: <code>길안면 백자리, 금곡리</code>처럼 씁니다. "현하1,3리"는 <code>현하1리, 현하3리</code>로 씁니다. 시·군 전체면 비웁니다. 원문에 면이 없으면 리만 씁니다.</li>
+<li><b>가는 곳</b>: 원문에서 이름을 드래그하고 "선택한 글자 넣기"를 누릅니다. 괄호 안 주소는 빼고 이름만 넣습니다. "안전한 곳"처럼 이름이 없으면 "정해지지 않음"을 고릅니다.</li>
 </ul></details>
 <div id="app"></div></main>
 <script>
 const items = /*DATA*/[];
-const KEY = 'sowhere-e1', A = {EVACUATE:'대피',GATHER:'집결',STAY_INDOOR:'외출·이동 자제',AVOID_ROAD:'도로·구역 진입 금지',LIFT:'해제',INFO:'정보만'};
+const KEY = 'sowhere-e1-v2', A = {EVACUATE:'대피',GATHER:'집결',STAY_INDOOR:'외출·이동 자제',AVOID_ROAD:'도로·구역 진입 금지',LIFT:'해제',INFO:'정보만'};
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 let at = Math.max(0, items.findIndex(x => !saved[x.id]?.done)); if (items.every(x => saved[x.id]?.done)) at = items.length;
 const blank = () => ({action:'',mode:'',targets:'',dest:'',vague:false});
