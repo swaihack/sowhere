@@ -323,12 +323,13 @@ def ratio(numerator: int, denominator: int) -> str:
     return f"{numerator}/{denominator} ({numerator / denominator:.1%})" if denominator else "0/0 (산출 불가)"
 
 
-def markdown(review_count: int, metrics: Metrics, join: Join) -> str:
+def markdown(review_count: int, metrics: Metrics, join: Join, ai: bool = False) -> str:
     first, last = join.observations[0], join.observations[-1]
     lines = [
         "# C-4 · 재난문자와 FIRMS 관측",
         "",
-        f"사람 검수 완료 {review_count}건. `EVACUATE` 또는 `GATHER`로 검수된 문자 {metrics.evacuation_total}건(문자당 한 번).",
+        ("> **AI 추출 결과로 계산한 값이다. 사람 검수를 거치지 않았다.** 아래의 \"검수\"는 AI 추출로 바꿔 읽는다. 추출 정확도는 `e1.md`에서 따로 잰다.\n\n"
+         f"AI 추출 {review_count}건." if ai else f"사람 검수 완료 {review_count}건.") + f" `EVACUATE` 또는 `GATHER`로 검수된 문자 {metrics.evacuation_total}건(문자당 한 번).",
         "",
         "## H1 · 시·군 전체 수신 문자 중 읍·면·리로 대상을 좁힌 비율",
         "",
@@ -365,7 +366,7 @@ def markdown(review_count: int, metrics: Metrics, join: Join) -> str:
         "",
         "## 별도 또는 보류",
         "",
-        "- H4 보류: `filtered.csv`에는 검증된 발신 기관 필드가 없다. 수신지역이나 본문에서 발신 기관을 추정하지 않는다.",
+        "- H4 별도: 원본에 발신 기관 열이 없어 본문 끝 서명(`[안동시]`)을 발신 기관으로 썼다. `h4.md` 참고.",
         "- H6 별도: 기존 H6 키워드 집계를 사용한다.",
         "- H7 보류: ASOS 시간별 풍속 자료(안동 136·의성 278·청송 276·영덕 277)가 제공되지 않았다.",
         "- E1 및 최종 그래프는 이 도구에서 산출하지 않는다.",
@@ -378,6 +379,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--review", type=Path, default=ROOT / "data/review.csv", help="completed human review CSV")
     parser.add_argument("--firms", type=Path, default=ROOT / "out/h9_firms_detections.csv", help="CSV from h9_firms.py")
+    parser.add_argument("--ai", action="store_true", help="the input is AI extraction, not human review")
     parser.add_argument("--output", type=Path, required=True, help="new metrics Markdown path")
     parser.add_argument("--h9-output", type=Path, help="optional new H9 join CSV path")
     args = parser.parse_args()
@@ -396,7 +398,7 @@ def main() -> None:
         with args.firms.open(encoding="utf-8-sig", newline="") as source:
             join = join_h9(reviews, read_firms(source))
         with args.output.open("x", encoding="utf-8", newline="") as output:
-            output.write(markdown(len(reviews), metrics, join))
+            output.write(markdown(len(reviews), metrics, join, args.ai))
         if args.h9_output is not None:
             with args.h9_output.open("x", encoding="utf-8", newline="") as output:
                 write_h9(output, join)

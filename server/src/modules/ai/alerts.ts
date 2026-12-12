@@ -8,7 +8,7 @@ import { isObject, nonEmpty, parseJson, textWithin } from "./validation";
 import { placeNamesIn } from "../judge/names";
 import prompt from "./alert-prompt.json";
 
-const PROMPT_VERSION = prompt.version;
+export const PROMPT_VERSION = prompt.version;
 export const ALERT_SYSTEM = prompt.lines.join("\n");
 
 const ACTIONS: Action[] = ["EVACUATE", "GATHER", "STAY_INDOOR", "AVOID_ROAD", "LIFT", "INFO"];
@@ -33,7 +33,7 @@ function target(value: unknown): Target | null {
   if (!isObject(value)) return null;
   const { sigungu, eupmyeon, ri, riNumbered } = value;
   if (!nonEmpty(sigungu) || !(eupmyeon === null || nonEmpty(eupmyeon)) || !(ri === null || nonEmpty(ri)) ||
-      typeof riNumbered !== "boolean" || (eupmyeon === null && ri !== null) || (riNumbered && ri === null)) return null;
+      typeof riNumbered !== "boolean" || (riNumbered && ri === null)) return null;
   // 모델이 "업1리"를 그대로 남기면 업리 주민이 "대상 아님"이 된다. 번호를 떼고 표시만 남긴다.
   const name = ri?.trim() ?? null;
   const plain = name?.replace(/\s*\d+리$/, "리") ?? null;

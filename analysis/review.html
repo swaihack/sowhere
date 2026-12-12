@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>재난문자 정답 쓰기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#132f38;font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:760px;margin:0 auto;padding:24px 20px 60px}h1{font-size:21px;margin:0 0 4px}p{margin:4px 0}.muted{color:#496370;font-size:14px}
+details{background:#fff;border:1px solid #d5dee2;border-radius:8px;padding:10px 14px;margin:14px 0}summary{cursor:pointer;font-weight:600}
+li{margin:4px 0}.bar{height:6px;background:#dde5e8;border-radius:3px;margin:12px 0}.bar i{display:block;height:100%;background:#00796d;border-radius:3px}
+.msg{background:#fff;border:1px solid #d5dee2;border-radius:8px;padding:16px 18px;font-size:18px;margin:10px 0}
+fieldset{background:#fff;border:1px solid #d5dee2;border-radius:8px;margin:12px 0;padding:12px 16px}legend{font-weight:600;padding:0 6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:9px 0}.row>b{width:72px;font-size:14px}
+input[type=text]{flex:1;min-width:180px;font:inherit;padding:7px 10px;border:1px solid #b5c4ca;border-radius:6px}
+label.o{border:1px solid #b5c4ca;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:15px}label.o:has(:checked){background:#00796d;border-color:#00796d;color:#fff}label.o input{position:absolute;opacity:0}
+label.o:focus-within,button:focus-visible,input:focus-visible{outline:3px solid #8cc9c2}
+button{font:inherit;padding:8px 15px;border:1px solid #b5c4ca;border-radius:6px;background:#fff;cursor:pointer}button.main{background:#00796d;color:#fff;border-color:#00796d;font-weight:600}
+nav{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.err{color:#b3261e;min-height:24px}textarea{width:100%;height:120px;font:12px monospace}
+</style></head><body><main>
+<h1>재난문자 정답 쓰기</h1><p class="muted">문자만 보고 답해 주세요. AI가 뭐라고 했는지는 일부러 보여 주지 않습니다. 자동 저장되고, 중간에 멈춰도 됩니다.</p>
+<details open><summary>답 쓰는 기준</summary><ul>
+<li><b>지시 나누기</b>: 가는 곳이 다르면 지시를 따로 만듭니다. 대상이 여러 곳이어도 가는 곳이 같으면 하나입니다.</li>
+<li><b>방식</b>: "대피명령", "변경합니다"처럼 강제면 <b>명령</b>, "바랍니다"·"자제"만 있으면 <b>권고</b>, 알려 주기만 하면 <b>안내</b>.</li>
+<li><b>대상</b>: <code>길안면 백자리, 금곡리</code>처럼 씁니다. 시·군 전체면 비워 둡니다. 원문에 면이 없으면 리만 씁니다.</li>
+<li><b>가는 곳</b>: 원문에서 이름을 드래그하고 "선택한 글자 넣기"를 누릅니다. "안전한 곳"처럼 이름이 없으면 "정해지지 않음"을 고릅니다.</li>
+</ul></details>
+<div id="app"></div></main>
+<script>
+const items = [{"id": "231369", "at": "03-22 12:50", "body": "(대피명령발령) 11:25 안평면 괴산리 산61 산불 확산. 인근 주민과 등산객은 안전한 곳(안평면 신월리 125 신동마을회관)으로 대피 바람 [의성군]", "city": "의성군"}, {"id": "231378", "at": "03-22 13:34", "body": "(대피명령 발령) 안평면 괴산리 산61 산불 확산. 인근 주민과 등산객은 안평면사무소(안평의성로 36)로 대피 바람 [의성군]", "city": "의성군"}, {"id": "231625", "at": "03-24 13:56", "body": "(대피명령 발령) 산불 확산으로 점곡면 윤암리 전체 주민과 등산객은 점곡체육관으로 대피하시기바랍니다.  [의성군]", "city": "의성군"}, {"id": "231634", "at": "03-24 14:23", "body": "의성 산불 확산중 남선면 신흥리, 도로리 주민들께서는 남선초등학교 체육관으로 즉시 대피하여 주시기 바랍니다.[안동시]", "city": "안동시"}, {"id": "231673", "at": "03-24 16:36", "body": "(대피명령 발령) 산불 확산으로 옥산면 감계리, 금봉리, 전흥리, 입암리, 신계리, 오류리, 금학리는 옥산실내체육관, 옥전초등학교 대피하시기바랍니다.  [의성군]", "city": "의성군"}, {"id": "231675", "at": "03-24 16:39", "body": "의성 산불이 길안면 현하리 산291로 확산되었습니다. 마을 주민들께서는 즉시 안전한 곳(길안초, 갈안중)으로 대피하여 주시기 바랍니다. [안동시]", "city": "안동시"}, {"id": "231702", "at": "03-24 20:17", "body": "길안면 백자리로 산불이 확산되고 있습니다. 마을 주민분들께서는 즉시 길안초등학교로 대피하여 주시기 바랍니다.[안동시]", "city": "안동시"}, {"id": "231781", "at": "03-25 14:09", "body": "금일 14시부로 길안면 백자리, 금곡리에 단전(정전)이 되오니 마을주민분들께서는 즉시 길안초등학교로 대피하여 주시기 바랍니다. [안동시]", "city": "안동시"}, {"id": "231794", "at": "03-25 14:46", "body": "(대피명령 발령) 산불 확산으로 옥산면 전흥리 주민과 등산객은 의성초등학교 강당으로 대피하시기바랍니다. [의성군]", "city": "의성군"}, {"id": "231852", "at": "03-25 15:57", "body": "(대피명령 발령) 의성 산불이 확산되고 있습니다. 풍천 인금1리, 인금2리 마을 주민들께서는 신성초등학교로 대피하여 주시기 바랍니다.[안동시]", "city": "안동시"}, {"id": "231871", "at": "03-25 16:16", "body": "(대피명령 발령) 강한 바람으로 인해 산불이 급속도로 확산중입니다. 평팔리, 국곡리, 용각리 마을 주민분들께서는 지금 즉시 일직면사무소로 대피 바랍니다.[안동시]", "city": "안동시"}, {"id": "231883", "at": "03-25 16:30", "body": "(대피명령 발령) 산불 확산으로 사곡면 신감2리 주민과 등산객은 사곡면 청춘센터로 대피하시기 바랍니다. [의성군]", "city": "의성군"}, {"id": "231893", "at": "03-25 16:39", "body": "(전주민 대피명령) 신평면 교안1·2·4리 주민은 안평초등학교 신평분교장으로 대피, 중율2리 주민은 밤실 경로당으로 대피바랍니다.  [의성군]", "city": "의성군"}, {"id": "231901", "at": "03-25 16:48", "body": "(대피명령 발령) 현재 강한 바람으로 산불이 급속도로 확산중입니다. 고상리, 광음리, 상아리 마을 주민분들께서는 안동초등학교로 대피 바랍니다.[안동시]", "city": "안동시"}, {"id": "231908", "at": "03-25 16:55", "body": "(긴급대피명령 발령) 산불 확산으로 안사면 1·2리 주민과 등산객은 만리2리 경로당에 집결 후 단밀면체육센터로 대피하시기바랍니다. [의성군]", "city": "의성군"}, {"id": "231919", "at": "03-25 17:08", "body": "(대피명령 발령) 산불 확산으로 옥산면 금봉리, 금학리, 오류리 주민과 등산객은 옥산실내체육관으로 대피하시기바랍니다. [의성군]", "city": "의성군"}, {"id": "231963", "at": "03-25 18:07", "body": "현재 산불이 급속도로 확산 중입니다. 임동면, 임하면 주민분들께서는 즉시 안전한 곳으로 대피하시기 바랍니다. [안동시]", "city": "안동시"}, {"id": "231971", "at": "03-25 18:26", "body": "현재 국도34호선 지품면 황장재 인근 산불이 발생하였으니, 통행금지 및 대피하여주시기 바랍니다.[영덕군]", "city": "영덕군"}, {"id": "231986", "at": "03-25 18:53", "body": "(대피명령 발령) 강풍으로 인해 산불이 급격하게 확산되고 있습니다. 청송군 주민분들께서는 지금 즉시 안전한 곳으로 대피 바랍니다.[청송군청]", "city": "청송군"}, {"id": "231991", "at": "03-25 19:00", "body": "(대피명령 발령) 산불 확산으로 점곡면 동변리 주민과 등산객은 점곡초등학교 또는 점곡체육관으로 대피하시기바랍니다. [의성군]", "city": "의성군"}, {"id": "231994", "at": "03-25 19:04", "body": "금번 산불로 인하여 석보면 주민들은 영양읍 군민회관으로 대피하여 주시기 바랍니다.[영양군]", "city": "영양군"}, {"id": "232009", "at": "03-25 19:38", "body": "(대피명령 발령)관내 산불 안동대학교 주변으로 확산중. 안동대학교 학생 및 주변 시민분들은 지금 즉시 안전한 곳으로 대피 바랍니다.[안동시]", "city": "안동시"}, {"id": "232013", "at": "03-25 19:51", "body": "(대피명령 발령) 산불이 크게 번지고 있습니다. 위험 지역에서는 즉각 주민대피 및 안전조치 시행하시기 바랍니다. [경상북도]", "city": "안동시"}, {"id": "232015", "at": "03-25 19:58", "body": "(대피명령 발령) 산불 확산중 남선농공단지 종사자 및 주민분들께서는 지금 즉시 안전한 곳으로 대피 바랍니다.[안동시]", "city": "안동시"}, {"id": "232042", "at": "03-25 22:44", "body": "(대피명령 발령) 정정합니다. 점곡면 전체주민이 아닌 중리들길 14 주민만 점곡초등학교로 대피하시기 바랍니다. [의성군]", "city": "의성군"}, {"id": "232047", "at": "03-25 23:19", "body": "23:15 산불이 영덕군 전지역에 급격하게 확산되고 있으니, 군민께서는 산에서 멀리 떨어진 안전한 곳으로 대피하시기 바랍니다. [영덕군]", "city": "영덕군"}, {"id": "232054", "at": "03-26 00:23", "body": "(대피명령 발령) 산불이 확산됨에 따라 청송읍 청운리, 송생리, 주왕산면 주민들은 청송문화예술회관으로 대피하시기 바랍니다.[청송군]", "city": "청송군"}, {"id": "232076", "at": "03-26 09:05", "body": "현재 산불 진화 중. 대피소에 대피하신 분들께서는 대피소에 머물러 주시고, 귀가를 자제하여 주시기 바랍니다. [안동시]", "city": "안동시"}, {"id": "232125", "at": "03-26 11:23", "body": "현재 산불이 영양읍 방향으로 확산 중이니, 안전한 곳으로 사전 대피하여 주시기 바랍니다.[영양군]", "city": "영양군"}, {"id": "232154", "at": "03-26 13:50", "body": "(대피명령 발령) 산불이 확산됨에 따라 파천면 신흥리, 안덕면 지소리, 노래리 주민들은 안전한 곳으로 대피하시기 바랍니다. [청송군]", "city": "청송군"}, {"id": "232164", "at": "03-26 14:27", "body": "(대피명령 발령) 현재 산불이 확산중입니다. 남후면 무릉리 주민분들께서는 지금 즉시 안동중학교로 대피하여 주시기 바랍니다.[안동시]", "city": "안동시"}, {"id": "232187", "at": "03-26 15:29", "body": "관내 강한 바람으로 산불이 확산되오니 시민분들께서는 안전한 곳으로 대피하시고, 창문 닫기, 외출자제, 마스크 착용 등 안전에 각별히 유의 바랍니다.[안동시]", "city": "안동시"}, {"id": "232225", "at": "03-26 17:07", "body": "(대피명령 발령) 강한 바람으로 산불 확산중 예안면, 도산면 주민분들께서는 지금 즉시 안전한 곳으로 대피 바랍니다.[안동시]", "city": "안동시"}, {"id": "232240", "at": "03-26 17:58", "body": "청송군 주왕산면 산불 확산에 따라 달산면 전 마을은 신속히 영덕읍 국민체육센터로 대피하여 주시기 바랍니다. [영덕군]", "city": "영덕군"}, {"id": "232254", "at": "03-26 20:19", "body": "(대피명령 발령) 인금리 산불 확산중 인금(1,2리), 어담리, 금계리, 하회(1,2리), 병산리 주민분들께서는 저우리마을(광덕리 133)로 대피바랍니다[안동시]", "city": "안동시"}, {"id": "232303", "at": "03-27 11:11", "body": "임동면 갈전리 산불이 북서 방향으로 확산중 마을 주민분들께서는 안전에 유의하여 가까운 학교 등 안전한 곳으로 대피 바랍니다. [안동시]", "city": "안동시"}, {"id": "232309", "at": "03-27 11:37", "body": "(대피명령 발령)현재 풍산(어담,인금),남후(상아,검암,무릉),남선(원림),임동(갈전)산불진행(헬기14대 진화중)인근주민들은 가까운 학교 등 대피바랍니다[안동시]", "city": "안동시"}, {"id": "232324", "at": "03-27 13:25", "body": "현재 산불 확산 중으로 입암면 양항리 주민들께서는 영양중고등학교로 대피하여 주시기 바랍니다. [영양군]", "city": "영양군"}, {"id": "232339", "at": "03-27 14:33", "body": "(대피명령 발령) 임동면 갈전리 산불 확산중입니다. 마을 주민분들께서는 지금 즉시 가까운 학교 등 안전한 곳으로 대피 바랍니다. [안동시]", "city": "안동시"}, {"id": "232357", "at": "03-27 16:27", "body": "(대피명령 발령) 안동 송사리 산불이 확산됨에 따라 안덕면 고와리, 지소리, 신성리, 노래리, 근곡리 주민은 안덕중학교로 대피하여 주시기 바랍니다. [청송군]", "city": "청송군"}];
+const KEY = 'sowhere-e1', A = {EVACUATE:'대피',GATHER:'집결',STAY_INDOOR:'외출·이동 자제',AVOID_ROAD:'도로·구역 진입 금지',LIFT:'해제',INFO:'정보만'};
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+let at = Math.max(0, items.findIndex(x => !saved[x.id]?.done)); if (items.every(x => saved[x.id]?.done)) at = items.length;
+const blank = () => ({action:'',mode:'',targets:'',dest:'',vague:false});
+const cur = () => saved[items[at].id] ??= {correction:null,list:[blank()]};
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function targets(text, city) {
+  let town = null; const out = [];
+  for (const part of text.split(/[,·]/).map(s => s.trim()).filter(Boolean)) {
+    const words = part.split(/\s+/); let ri = null;
+    if (/[시군]$/.test(words[0]) && words.length > 1) words.shift();
+    if (/리$/.test(words.at(-1))) ri = words.pop();
+    if (words.length) town = words.join(' ');
+    const plain = ri && ri.replace(/\d+리$/, '리');
+    out.push({sigungu: city, eupmyeon: town, ri: plain, riNumbered: plain !== ri});
+  }
+  return out.length ? out : [{sigungu: city, eupmyeon: null, ri: null, riNumbered: false}];
+}
+const result = () => items.filter(x => saved[x.id]?.done).map(x => ({msg_id: x.id, isCorrection: saved[x.id].correction,
+  instructions: saved[x.id].list.map(i => ({targets: targets(i.targets, x.city), targetGroups: [], action: i.action, mode: i.mode, destinationName: i.vague ? null : (i.dest.trim() || null), destinationVague: i.vague}))}));
+const opt = (name, value, text, on) => `<label class="o"><input type="radio" name="${name}" value="${value}" ${on ? 'checked' : ''}>${text}</label>`;
+function draw() {
+  const app = document.getElementById('app'), done = items.filter(x => saved[x.id]?.done).length;
+  const head = `<div class="bar"><i style="width:${done / items.length * 100}%"></i></div>`;
+  if (at >= items.length) { app.innerHTML = head + finish(); bindFinish(); return; }
+  const x = items[at], c = cur();
+  app.innerHTML = head + `<p class="muted">${at + 1} / ${items.length} · ${x.at} · ${esc(x.city)}에 발송</p><div class="msg" id="msg">${esc(x.body)}</div>
+  <div class="row"><b>정정·변경</b>${opt('cor','true','앞 안내를 고치는 문자',c.correction===true)}${opt('cor','false','아님',c.correction===false)}</div>` +
+  c.list.map((i, n) => `<fieldset data-n="${n}"><legend>지시 ${n + 1}</legend>
+   <div class="row"><b>할 일</b>${Object.entries(A).map(([k, v]) => opt('act' + n, k, v, i.action === k)).join('')}</div>
+   <div class="row"><b>방식</b>${['명령','권고','안내'].map(v => opt('mode' + n, v, v, i.mode === v)).join('')}</div>
+   <div class="row"><b>대상</b><input type="text" data-k="targets" aria-label="대상" value="${esc(i.targets)}" placeholder="비우면 ${esc(x.city)} 전체"></div>
+   <div class="row"><b>가는 곳</b><input type="text" data-k="dest" aria-label="가는 곳" value="${esc(i.dest)}" ${i.vague ? 'disabled' : ''} placeholder="갈 곳이 없는 지시면 비워 둠"><button data-pick="${n}">선택한 글자 넣기</button>
+   <label class="o"><input type="checkbox" data-k="vague" ${i.vague ? 'checked' : ''}>정해지지 않음</label></div>
+   ${c.list.length > 1 ? `<button data-del="${n}">이 지시 지우기</button>` : ''}</fieldset>`).join('') +
+  `<button id="add">+ 지시 추가</button><p class="err" id="err" role="alert"></p><nav><button id="prev" ${at ? '' : 'disabled'}>이전</button><button class="main" id="next">저장하고 다음</button><button id="end">여기까지 하고 끝내기</button></nav>`;
+  app.querySelectorAll('fieldset').forEach(f => { const i = c.list[+f.dataset.n];
+    f.addEventListener('input', e => { const t = e.target; if (t.name?.startsWith('act')) i.action = t.value; else if (t.name?.startsWith('mode')) i.mode = t.value;
+      else if (t.dataset.k === 'vague') { i.vague = t.checked; if (t.checked) i.dest = ''; keep(); draw(); return; } else i[t.dataset.k] = t.value; keep(); }); });
+  app.querySelectorAll('[name=cor]').forEach(r => r.onchange = () => { c.correction = r.value === 'true'; keep(); });
+  app.querySelectorAll('[data-pick]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { const s = String(getSelection()).trim(); if (s && x.body.includes(s)) { const i = c.list[+b.dataset.pick]; i.dest = s; i.vague = false; keep(); draw(); } else document.getElementById('err').textContent = '위 문자에서 장소 이름을 먼저 드래그해 주세요.'; }; });
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { c.list.splice(+b.dataset.del, 1); keep(); draw(); });
+  document.getElementById('add').onclick = () => { c.list.push(blank()); keep(); draw(); };
+  document.getElementById('prev').onclick = () => { at--; draw(); };
+  document.getElementById('end').onclick = () => { at = items.length; draw(); };
+  document.getElementById('next').onclick = () => {
+    const bad = c.correction === null ? '정정·변경 여부를 골라 주세요.' : c.list.some(i => !i.action || !i.mode) ? '할 일과 방식을 골라 주세요.'
+      : c.list.some(i => ['EVACUATE','GATHER'].includes(i.action) && !i.vague && !i.dest.trim()) ? '가는 곳을 넣거나 "정해지지 않음"을 골라 주세요.'
+      : c.list.some(i => i.dest.trim() && !x.body.includes(i.dest.trim())) ? '가는 곳은 문자에 적힌 그대로 써 주세요.' : '';
+    if (bad) { document.getElementById('err').textContent = bad; return; }
+    c.done = true; keep(); at++; draw(); scrollTo(0, 0); };
+}
+const finish = () => `<h1>${result().length}건을 검수했습니다</h1><p>아래 결과를 복사해 채팅에 붙여 넣어 주세요.</p><textarea readonly id="out">${esc(JSON.stringify(result()))}</textarea><p class="err" id="err" role="status"></p><nav><button class="main" id="copy">결과 복사</button><button id="file">파일로 받기</button><button id="back">이어서 하기</button></nav>`;
+function bindFinish() {
+  const out = document.getElementById('out'), say = t => document.getElementById('err').textContent = t;
+  document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(out.value); say('복사했습니다.'); } catch { out.select(); say(document.execCommand('copy') ? '복사했습니다.' : '글자가 선택됐습니다. ⌘C를 눌러 주세요.'); } };
+  document.getElementById('file').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.value], {type: 'application/json'})); a.download = 'answers.json'; a.click(); };
+  document.getElementById('back').onclick = () => { const i = items.findIndex(x => !saved[x.id]?.done); at = i < 0 ? 0 : i; draw(); };
+}
+draw();
+</script></body></html>

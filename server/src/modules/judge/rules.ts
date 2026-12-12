@@ -10,6 +10,11 @@ const VERDICT_RANK: Record<Verdict, number> = { NOT_TARGET: 0, UNKNOWN: 1, MAYBE
 function verdictOfOne(t: Target, r: Region): Verdict {
   if (r.sigungu === null) return "UNKNOWN";
   if (!r.sigungu.startsWith(t.sigungu)) return "NOT_TARGET";
+  if (t.eupmyeon === null && t.ri !== null) {
+    // "백자리 주민은"처럼 리만 쓴 문자. 같은 이름의 리가 다른 면에 있을 수 있어 확정하지 않는다.
+    if (r.ri === null) return "UNKNOWN";
+    return r.ri === t.ri ? "MAYBE" : "NOT_TARGET";
+  }
   if (t.eupmyeon === null) return "TARGET";
   if (r.eupmyeon === null) return "UNKNOWN";
   if (r.eupmyeon !== t.eupmyeon) return "NOT_TARGET";

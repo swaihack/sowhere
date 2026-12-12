@@ -1,5 +1,29 @@
 # C-4 데이터 분석
 
+## 지금 상태 (12월 13일)
+
+| 항목 | 상태 |
+|---|---|
+| H6 방문자 표현 | 완료. 본문 글자 기준 |
+| H1 · H2 · H9 | **AI 추출 기준**으로 산출(`out/metrics.md`). 사람 검수 전 |
+| H4 | 본문에 "정정"·"장소 변경"을 밝힌 문자만 집계(`out/h4.md`) |
+| E1 정확도 | 사람 검수 대기. `review.html`에서 40건 입력 |
+| H7 | ASOS 자료 없음 |
+
+전체를 다시 만드는 순서(필요한 패키지: `pillow`):
+
+```sh
+(cd server && CEREBRAS_RPM=200 npx tsx ../analysis/02_extract.ts ../analysis/data/filtered.csv ../analysis/data/extracted.jsonl)
+python3 analysis/05_ai_labels.py
+python3 analysis/04_metrics.py --ai --review analysis/data/ai_labels.csv --output analysis/out/metrics.md --h9-output analysis/out/h9_join.csv
+python3 analysis/06_corrections.py
+python3 analysis/charts.py --ai --review analysis/data/ai_labels.csv --only h1 h2 h6 h9 --overwrite
+python3 analysis/07_review_page.py page                  # 검수 화면
+python3 analysis/07_review_page.py score answers.json    # 검수 결과로 out/e1.md 생성
+```
+
+`data/ai_labels.csv`는 AI 결과라서 사람 검수표 `data/review.csv`와 섞지 않는다.
+
 ## H9 — FIRMS 관측 집계 (1단계)
 
 안동을 포함하는 사각 범위의 [FIRMS VIIRS 입력 CSV](data/firms_andong_20250322-0331.csv)를 읽어 [분·센서별 탐지 레코드 수](out/h9_firms_detections.csv)를 만든다. 저장소 루트에서 실행:
@@ -47,4 +71,4 @@ python3 analysis/h7_asos.py --review analysis/data/review.csv --asos analysis/da
 
 H7은 안동 136·의성 278·청송 276·영덕 277의 ASOS 시간자료를 `stnId,tm,ws`(관측소 ID, 한국 시각, 풍속 m/s) CSV로 준비해야 한다. 같은 시·군으로 발송된 문자를 해당 관측소의 발송 시각대와 결합한다. 관측소나 풍속이 없는 행은 별도로 집계한다.
 
-H4는 확인된 발신기관이 필요하다. 현재 필터링 CSV에 없어 수신지역이나 본문으로 추정하지 않는다. 원본 재난문자 CSV는 Git에 넣지 않는다. 실측 지표와 최종 그래프는 [C-4 이슈](https://github.com/swaihack/sowhere/issues/3)에서 추적한다.
+원본에 발신 기관 열이 없어 H4는 본문 끝 서명(`[안동시]`)을 발신 기관으로 쓴다. 목적지 표기가 다른 모든 쌍을 세면 "길안초등학교"와 "길안초"도 변경으로 잡혀 부풀려지므로, 문자가 스스로 밝힌 정정·변경만 센다. 원본 재난문자 CSV는 Git에 넣지 않는다. 실측 지표와 최종 그래프는 [C-4 이슈](https://github.com/swaihack/sowhere/issues/3)에서 추적한다.

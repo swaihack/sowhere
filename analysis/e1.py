@@ -43,7 +43,7 @@ def target_tuple(target):
     city, town, village, numbered = (target.get(k) for k in ("sigungu", "eupmyeon", "ri", "riNumbered"))
     if not isinstance(city, str) or not city.strip() or type(numbered) is not bool or (numbered and not village):
         raise ValueError("invalid administrative target")
-    if any(v is not None and (not isinstance(v, str) or not v.strip()) for v in (town, village)) or (village and not town):
+    if any(v is not None and (not isinstance(v, str) or not v.strip()) for v in (town, village)):
         raise ValueError("invalid administrative target hierarchy")
     return city.strip(), (town or "").strip(), (village or "").strip(), numbered
 
@@ -63,7 +63,7 @@ def instructions(value) -> list[tuple]:
         name, vague = item["destinationName"], item["destinationVague"]
         if type(vague) is not bool or (name is not None and (not isinstance(name, str) or not name.strip() or vague)):
             raise ValueError("invalid destination")
-        out.append((action, mode, tuple(sorted(map(target_tuple, targets))), (name.strip() if name else None, vague)))
+        out.append((action, mode, tuple(sorted(set(map(target_tuple, targets)))), (name.strip() if name else None, vague)))
     return out
 
 

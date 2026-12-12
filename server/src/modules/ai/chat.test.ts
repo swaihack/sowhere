@@ -82,3 +82,12 @@ test("즉석 추출: 번호 붙은 리는 번호를 떼고, 그 리에 있으면
   assert.deepEqual(r.extraction?.instructions[0]?.targets, [{ sigungu: "의성군", eupmyeon: "의성읍", ri: "업리", riNumbered: true }]);
   assert.deepEqual(r.verdicts, ["MAYBE"]);
 });
+
+test("즉석 추출: 면 없이 리만 쓴 문자도 읽고, 같은 이름의 리에 있으면 확인 필요로 판정한다", async () => {
+  const body = "묵계리 주민은 길안중학교로 대피하시기 바랍니다.";
+  const call = async () => answer(body, "길안중학교").replace('"길안면"', "null");
+  const verdict = async (where: typeof region) => (await createExtractor(call)(body, where)).verdicts;
+  assert.deepEqual(await verdict(region), ["MAYBE"]);
+  assert.deepEqual(await verdict({ ...region, ri: "백자리" }), ["NOT_TARGET"]);
+  assert.deepEqual(await verdict({ ...region, ri: null }), ["UNKNOWN"]);
+});

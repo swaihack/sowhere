@@ -222,6 +222,7 @@ def main(argv=None):
     parser.add_argument('--start', default='2025-03-22 00:00')
     parser.add_argument('--end', default='2025-04-01 00:00', help='exclusive KST hour')
     parser.add_argument('--overwrite', action='store_true')
+    parser.add_argument('--ai', action='store_true', help='mark charts made from AI extraction')
     args = parser.parse_args(argv)
     try:
         paths = {name: args.out_dir / (name+'.png') for name in args.only}
@@ -232,6 +233,10 @@ def main(argv=None):
         images = render(args)
         args.out_dir.mkdir(exist_ok=True, parents=True)
         for name, image in images.items():
+            if args.ai and name != 'h6':
+                font = args.font or next(Path(f) for f in FONTS if Path(f).is_file())
+                ImageDraw.Draw(image).text((image.width - 64, 30), 'AI 추출 기준 · 사람 검수 전',
+                                           MUTED, ImageFont.truetype(str(font), 24), anchor='rm')
             with paths[name].open('wb' if args.overwrite else 'xb') as output:
                 image.save(output, 'PNG')
             print(paths[name])

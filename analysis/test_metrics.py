@@ -214,7 +214,7 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.review.read_bytes(), before)
         report = self.report.read_text(encoding="utf-8")
-        for phrase in ("1/1 (100.0%)", "H4 보류", "filtered.csv", "H7 보류", "ASOS"):
+        for phrase in ("1/1 (100.0%)", "H4 별도", "h4.md", "H7 보류", "ASOS"):
             self.assertIn(phrase, report)
         first_report, first_join = self.report.read_bytes(), self.join.read_bytes()
         result = self.run_metrics()

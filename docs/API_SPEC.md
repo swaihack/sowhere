@@ -590,7 +590,8 @@ export interface ApiError {
 |---|---|---|
 | 1 | `region.sigungu = null` | `UNKNOWN` |
 | 2 | `region.sigungu` 가 `target.sigungu` 로 시작하지 않음 | `NOT_TARGET` |
-| 3 | `target.eupmyeon = null` | `TARGET` |
+| 3 | `target.eupmyeon = null`, `target.ri`만 있음 | `region.ri = null`이면 `UNKNOWN`, 같으면 `MAYBE`(같은 이름의 리가 다른 면에 있을 수 있음), 다르면 `NOT_TARGET` |
+| 3 | `target.eupmyeon = null`, `target.ri = null` | `TARGET` |
 | 4 | `region.eupmyeon = null` | `UNKNOWN` |
 | 5 | `region.eupmyeon ≠ target.eupmyeon` | `NOT_TARGET` |
 | 6 | `target.ri = null` | `TARGET` |

@@ -23,7 +23,7 @@ export function targetLabel(targets: Target[], lang: "ko" | "en"): string {
   const n = (s: string) => (lang === "en" ? placeNameEn(s) : s);
   return targets
     .map((t) => {
-      if (!t.eupmyeon) return lang === "en" ? `all of ${n(t.sigungu)}` : `${t.sigungu} 전체`;
+      if (!t.eupmyeon && !t.ri) return lang === "en" ? `all of ${n(t.sigungu)}` : `${t.sigungu} 전체`;
       return [t.eupmyeon, t.ri].filter((x): x is string => !!x).map(n).join(" ");
     })
     .join(", ");
