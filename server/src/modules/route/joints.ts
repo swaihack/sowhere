@@ -1,6 +1,6 @@
 // 두 후보를 이어 붙일 수 있는 지점 계산. 정본: docs/API_SPEC.md §7-5
 import type { LatLngTuple } from "../../contracts";
-import { distM, lengthM, pointAt, projector, resample } from "./geo";
+import { LineIndex, lengthM, pointAt, projector, resample } from "./geo";
 
 export interface Joint {
   id: string;
@@ -17,19 +17,13 @@ const END_MARGIN_M = 300;
 
 /** 떨어졌다가 다시 만나는 지점들: [a에서의 거리, b에서의 거리] */
 function meetings(a: LatLngTuple[], b: LatLngTuple[]): { aM: number; bM: number; p: LatLngTuple }[] {
-  const proj = projector(a[0]!);
-  const bs = resample(b, 25).map((s) => ({ ...proj(s.p), m: s.m }));
+  const index = new LineIndex(b, APART_M, projector(a[0]!));
   const total = lengthM(a);
   const out: { aM: number; bM: number; p: LatLngTuple }[] = [];
   let apart = false;
   for (const s of resample(a, 25)) {
-    const p = proj(s.p);
-    let near = { d: Infinity, m: 0 };
-    for (const q of bs) {
-      const d = Math.hypot(p.x - q.x, p.y - q.y);
-      if (d < near.d) near = { d, m: q.m };
-    }
-    if (near.d > APART_M) apart = true;
+    const near = index.nearest(s.p);
+    if (!near) apart = true;
     else if (apart && near.d <= NEAR_M) {
       apart = false;
       if (s.m > END_MARGIN_M && total - s.m > END_MARGIN_M) out.push({ aM: s.m, bM: near.m, p: s.p });
@@ -63,7 +57,8 @@ export function findJoints(cands: JointInput[]): Joint[] {
 }
 
 function divergesAfter(a: LatLngTuple[], b: LatLngTuple[], aM: number, bM: number): boolean {
-  const rest = resample(b, 50).filter((s) => s.m > bM);
-  const as = resample(a, 50).filter((s) => s.m > aM);
-  return rest.some((s) => as.every((q) => distM(s.p, q.p) > APART_M));
+  const restA = resample(a, 50).filter((s) => s.m > aM).map((s) => s.p);
+  if (restA.length < 2) return false;
+  const index = new LineIndex(restA, APART_M, projector(a[0]!));
+  return resample(b, 50).some((s) => s.m > bM && !index.nearest(s.p));
 }

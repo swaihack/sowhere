@@ -1,7 +1,6 @@
 // 후보 경로 생성. 안동 외곽은 대안 경로를 요청해도 1개만 오는 일이 많아(2026-12-12 실측)
 // 탐색 옵션을 바꿔 보고, 그래도 부족하면 우회 경유지를 넣어 다시 요청한다.
 import type { FallbackRoute, HazardZone, LatLngTuple, TravelMode } from "../../contracts";
-import { sameRoute } from "./cost";
 import { distM, projector, resample } from "./geo";
 import { carRoutes, walkRoutes } from "./kakao";
 import { checkHazards, inHazard } from "./safety";
@@ -10,13 +9,10 @@ import type { FetchResult, RawRoute } from "./types";
 export interface RouteApi { car: typeof carRoutes; walk: typeof walkRoutes }
 export const kakaoApi: RouteApi = { car: carRoutes, walk: walkRoutes };
 
+// 비슷한 길을 여기서 합치면 안전한 길이 위험한 길에 합쳐져 사라질 수 있다. 안전 검사 뒤에 합친다.
 function merge(results: FetchResult[]): FetchResult {
-  const routes: RawRoute[] = [];
-  for (const r of results.flatMap((x) => x.routes)) {
-    if (!routes.some((k) => sameRoute(k.polyline, r.polyline))) routes.push(r);
-  }
   return {
-    routes,
+    routes: results.flatMap((r) => r.routes),
     tooFar: results.some((r) => r.tooFar),
     failed: results.every((r) => r.failed),
   };
@@ -92,7 +88,7 @@ export async function detourRoutes(
   api: RouteApi, mode: TravelMode, from: LatLngTuple, to: LatLngTuple, known: RawRoute[],
   hazards: HazardZone[],
 ): Promise<RawRoute[]> {
-  const blocking = hazards.filter((h) => known.some((k) => !checkHazards(k.polyline, [h]).ok));
+  const blocking = hazards.filter((h) => known.some((k) => !checkHazards([from, ...k.polyline, to], [h]).ok));
   const results = await Promise.all(
     detourPoints(from, to, mode, blocking).map((p) => (mode === "CAR" ? api.car(from, to, { via: [p] }) : api.walk(from, to, { via: [p] }))),
   );
@@ -100,8 +96,7 @@ export async function detourRoutes(
   return merge(results).routes.filter(
     (r) =>
       backtrackRatio(r.polyline) <= MAX_BACKTRACK &&
-      (!Number.isFinite(best) || r.durationSec <= best * 3 + 600) &&
-      !known.some((k) => sameRoute(k.polyline, r.polyline)),
+      (!Number.isFinite(best) || r.durationSec <= best * 3 + 600),
   );
 }
 

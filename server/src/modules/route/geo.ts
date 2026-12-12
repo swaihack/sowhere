@@ -73,37 +73,94 @@ export function pointAt(line: LatLngTuple[], m: number): LatLngTuple {
 
 export interface Run { startM: number; endM: number; polyline: LatLngTuple[] }
 
+/** 선까지의 최단 거리를 빠르게 찾는 격자. withinM보다 먼 점은 null */
+export class LineIndex {
+  private readonly cells = new Map<string, { a: XY; b: XY; m: number; heading: number }[]>();
+  private readonly size: number;
+  constructor(line: LatLngTuple[], private readonly withinM: number, private readonly proj: (p: LatLngTuple) => XY) {
+    this.size = Math.max(withinM, 50);
+    const pts = line.map(proj);
+    let m = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!;
+      const b = pts[i]!;
+      const len = dist(a, b);
+      const heading = Math.atan2(b.y - a.y, b.x - a.x);
+      const n = Math.max(1, Math.ceil(len / 200));
+      for (let k = 0; k < n; k++) {
+        const at = (t: number): XY => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        this.add({ a: at(k / n), b: at((k + 1) / n), m: m + (len * k) / n, heading });
+      }
+      m += len;
+    }
+  }
+
+  private add(seg: { a: XY; b: XY; m: number; heading: number }) {
+    const c = (v: number) => Math.floor(v / this.size);
+    const w = this.withinM;
+    for (let x = c(Math.min(seg.a.x, seg.b.x) - w); x <= c(Math.max(seg.a.x, seg.b.x) + w); x++) {
+      for (let y = c(Math.min(seg.a.y, seg.b.y) - w); y <= c(Math.max(seg.a.y, seg.b.y) + w); y++) {
+        const key = `${x},${y}`;
+        const list = this.cells.get(key);
+        if (list) list.push(seg);
+        else this.cells.set(key, [seg]);
+      }
+    }
+  }
+
+  /** d = 거리, m = 선의 시작부터 가장 가까운 곳까지의 길이 */
+  nearest(point: LatLngTuple): { d: number; m: number; heading: number } | null {
+    const p = this.proj(point);
+    let best: { d: number; m: number; heading: number } | null = null;
+    for (const s of this.cells.get(`${Math.floor(p.x / this.size)},${Math.floor(p.y / this.size)}`) ?? []) {
+      const d = pointToSegment(p, s.a, s.b);
+      if (d > this.withinM || (best && d >= best.d)) continue;
+      const len = dist(s.a, s.b);
+      const t = len === 0 ? 0 : ((p.x - s.a.x) * (s.b.x - s.a.x) + (p.y - s.a.y) * (s.b.y - s.a.y)) / (len * len);
+      best = { d, m: s.m + Math.max(0, Math.min(1, t)) * len, heading: s.heading };
+    }
+    return best;
+  }
+}
+
 const STEP_M = 10;
-const PARALLEL_RAD = Math.PI / 6; // 30도
+const PARALLEL_SIN = Math.sin(Math.PI / 6); // 30도
+const CROSSING_MAX_M = 120; // 폭 60m(양쪽 30m)를 30도로 비스듬히 건널 때의 길이
 
 /**
  * line이 road를 따라 겹쳐 가는 구간을 찾는다.
- * 가까이 있어도 방향이 다르면(수직 교차 등) 겹침으로 보지 않는다.
+ * 굽은 길은 방향이 계속 바뀌므로 road를 따라 나아간 거리로 판단하고,
+ * 짧게 스쳐 지나가는 교차만 방향을 함께 본다.
  */
 export function overlapRuns(line: LatLngTuple[], road: LatLngTuple[], withinM = 30, minRunM = 50): Run[] {
   if (line.length < 2 || road.length < 2) return [];
-  const proj = projector(line[0]!);
-  const segs = road.slice(1).map((b, i) => {
-    const a = proj(road[i]!);
-    const c = proj(b);
-    return { a, b: c, heading: Math.atan2(c.y - a.y, c.x - a.x) };
-  });
+  const index = new LineIndex(road, withinM, projector(line[0]!));
   const runs: Run[] = [];
-  let cur: Sample[] = [];
+  let cur: { s: Sample; m: number; parallel: boolean }[] = [];
   const flush = () => {
-    if (cur.length > 1 && cur.at(-1)!.m - cur[0]!.m >= minRunM) {
-      runs.push({ startM: cur[0]!.m, endM: cur.at(-1)!.m, polyline: cur.map((s) => s.p) });
+    const first = cur[0];
+    const last = cur.at(-1);
+    if (first && last) {
+      const length = last.s.m - first.s.m;
+      let lo = Infinity;
+      let hi = -Infinity;
+      let parallelM = 0;
+      let parallelFrom: number | null = null;
+      for (const c of cur) {
+        lo = Math.min(lo, c.m);
+        hi = Math.max(hi, c.m);
+        parallelFrom = c.parallel ? (parallelFrom ?? c.s.m) : null;
+        if (parallelFrom !== null) parallelM = Math.max(parallelM, c.s.m - parallelFrom);
+      }
+      if (parallelM >= minRunM || (length >= CROSSING_MAX_M && hi - lo >= minRunM)) {
+        runs.push({ startM: first.s.m, endM: last.s.m, polyline: cur.map((c) => c.s.p) });
+      }
     }
     cur = [];
   };
   for (const s of resample(line, STEP_M)) {
-    const p = proj(s.p);
-    const along = segs.some((g) => {
-      if (pointToSegment(p, g.a, g.b) > withinM) return false;
-      const d = Math.abs(Math.sin(s.heading - g.heading)); // 왕복 방향을 구분하지 않음
-      return d <= Math.sin(PARALLEL_RAD);
-    });
-    if (along) cur.push(s);
+    const near = index.nearest(s.p);
+    if (near) cur.push({ s, m: near.m, parallel: Math.abs(Math.sin(s.heading - near.heading)) <= PARALLEL_SIN });
     else flush();
   }
   flush();

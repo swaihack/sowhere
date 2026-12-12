@@ -5,7 +5,8 @@ import type { FetchResult, RawRoute, RoadPart } from "./types";
 const TIMEOUT_MS = 3000;
 const xy = ([lat, lng]: LatLngTuple) => `${lng.toFixed(6)},${lat.toFixed(6)}`;
 
-async function call<T>(url: string, label: string): Promise<T | null> {
+/** parse가 던지는 오류(예상과 다른 응답 형식)도 호출 실패로 본다. */
+async function call<T, R>(url: string, label: string, parse: (json: T) => R): Promise<R | null> {
   const key = process.env.KAKAO_REST_API_KEY;
   if (!key) return null;
   try {
@@ -17,11 +18,16 @@ async function call<T>(url: string, label: string): Promise<T | null> {
       console.error(`[route] kakao ${label} HTTP ${res.status}`);
       return null;
     }
-    return (await res.json()) as T;
+    return parse((await res.json()) as T);
   } catch (e) {
     console.error(`[route] kakao ${label}:`, e instanceof Error ? e.name : "unknown");
     return null;
   }
+}
+
+function finite(n: number): number {
+  if (typeof n !== "number" || !Number.isFinite(n)) throw new TypeError("숫자가 아닌 값");
+  return n;
 }
 
 function dedupePoints(line: LatLngTuple[]): LatLngTuple[] {
@@ -29,7 +35,7 @@ function dedupePoints(line: LatLngTuple[]): LatLngTuple[] {
 }
 
 interface CarResponse {
-  routes?: {
+  routes: {
     result_code: number;
     summary?: { distance: number; duration: number };
     sections?: { roads?: { distance: number; traffic_speed: number; vertexes: number[] }[] }[];
@@ -47,22 +53,24 @@ export async function carRoutes(
     alternatives: String(o.alternatives ?? false), roadevent: "0",
   });
   if (o.via?.length) q.set("waypoints", o.via.map(xy).join("|"));
-  const json = await call<CarResponse>(`https://apis-navi.kakaomobility.com/v1/directions?${q}`, "car");
-  if (!json) return { routes: [], tooFar: false, failed: true };
+  const routes = await call(`https://apis-navi.kakaomobility.com/v1/directions?${q}`, "car", parseCar);
+  return { routes: routes ?? [], tooFar: false, failed: !routes };
+}
 
+function parseCar(json: CarResponse): RawRoute[] {
   const routes: RawRoute[] = [];
-  for (const r of json.routes ?? []) {
+  for (const r of json.routes) {
     if (r.result_code !== 0 || !r.summary) continue;
     const roads: RoadPart[] = (r.sections ?? []).flatMap((s) => s.roads ?? []).map((road) => {
       const polyline: LatLngTuple[] = [];
-      for (let i = 0; i + 1 < road.vertexes.length; i += 2) polyline.push([road.vertexes[i + 1]!, road.vertexes[i]!]);
-      return { polyline, distanceM: road.distance, speedKmh: road.traffic_speed > 0 ? road.traffic_speed : null };
+      for (let i = 0; i + 1 < road.vertexes.length; i += 2) polyline.push([finite(road.vertexes[i + 1]!), finite(road.vertexes[i]!)]);
+      return { polyline, distanceM: finite(road.distance), speedKmh: road.traffic_speed > 0 ? road.traffic_speed : null };
     });
     const polyline = dedupePoints(roads.flatMap((x) => x.polyline));
     if (polyline.length < 2) continue;
-    routes.push({ polyline, roads, distanceM: r.summary.distance, durationSec: r.summary.duration, source: "KAKAO" });
+    routes.push({ polyline, roads, distanceM: finite(r.summary.distance), durationSec: finite(r.summary.duration), source: "KAKAO" });
   }
-  return { routes, tooFar: false, failed: false };
+  return routes;
 }
 
 interface WalkResponse {
@@ -86,18 +94,24 @@ export async function walkRoutes(
     q.set("via_x", o.via.map((v) => n(v[1])).join(","));
     q.set("via_y", o.via.map((v) => n(v[0])).join(","));
   }
-  const json = await call<WalkResponse>(`https://dapi.kakao.com/v2/routing/walk?${q}`, "walk");
-  if (!json) return { routes: [], tooFar: false, failed: true };
+  const result = await call(`https://dapi.kakao.com/v2/routing/walk?${q}`, "walk", parseWalk);
+  return result ?? { routes: [], tooFar: false, failed: true };
+}
+
+function parseWalk(json: WalkResponse): FetchResult {
+  if (typeof json.status !== "string") throw new TypeError("status 없음");
   if (json.status !== "OK" || !json.route) {
     return { routes: [], tooFar: json.status === "TOO_FAR_AWAY", failed: false };
   }
   const polyline = dedupePoints(
-    json.route.legs.flatMap((l) => l.steps.flatMap((s) => s.path.points.map(([x, y]): LatLngTuple => [y, x]))),
+    json.route.legs.flatMap((l) =>
+      l.steps.flatMap((s) => s.path.points.map(([x, y]): LatLngTuple => [finite(y), finite(x)])),
+    ),
   );
   if (polyline.length < 2) return { routes: [], tooFar: false, failed: false };
   const { totalDistance, totalTime } = json.route.properties;
   return {
-    routes: [{ polyline, roads: [], distanceM: totalDistance, durationSec: totalTime, source: "KAKAO" }],
+    routes: [{ polyline, roads: [], distanceM: finite(totalDistance), durationSec: finite(totalTime), source: "KAKAO" }],
     tooFar: false, failed: false,
   };
 }

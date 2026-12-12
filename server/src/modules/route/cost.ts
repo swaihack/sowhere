@@ -1,6 +1,6 @@
 // 혼잡 계산 순수 함수. 정본: docs/API_SPEC.md §7-4
 import type { CongestedPart, LatLngTuple, Occupancy, RoadCondition, Shelter } from "../../contracts";
-import { lengthM, overlapRuns } from "./geo";
+import { LineIndex, lengthM, overlapRuns, projector, resample } from "./geo";
 import type { RawRoute, RoadPart } from "./types";
 
 const SLOW_KMH = 15;
@@ -67,6 +67,8 @@ export function sameRoute(a: LatLngTuple[], b: LatLngTuple[]): boolean {
   const la = lengthM(a);
   const lb = lengthM(b);
   if (Math.abs(la - lb) > Math.max(50, Math.max(la, lb) * 0.03)) return false;
-  const shared = overlapRuns(a, b, 25, 20).reduce((s, r) => s + r.endM - r.startM, 0);
-  return shared >= la * 0.95;
+  if (!a.length || !b.length) return false;
+  const index = new LineIndex(b, 25, projector(a[0]!));
+  const samples = resample(a, 25);
+  return samples.filter((s) => index.nearest(s.p)).length >= samples.length * 0.95;
 }

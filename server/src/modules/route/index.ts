@@ -10,22 +10,24 @@ import { judgeRegion, parseLocation, resolveRegion } from "../judge";
 import { InputError, StateError } from "../judge/errors";
 import { getScenarios } from "../scenario";
 import { baseRoutes, backtrackRatio, detourRoutes, fallbackRoutes, kakaoApi, type RouteApi } from "./candidates";
-import { congestion, isFull, occupancyPct } from "./cost";
+import { congestion, isFull, occupancyPct, sameRoute } from "./cost";
 import { alternativeShelters, officialPlace, shelterOf } from "./destination";
 import { distM } from "./geo";
 import { findJoints, type Joint } from "./joints";
-import { checkedReason, noticeText, templateReason, type Facts } from "./reason";
-import { MAX_WALK_M, isSafe } from "./safety";
-import type { RawRoute } from "./types";
+import { ARRIVED_M, checkedReason, noticeText, templateReason, type Facts } from "./reason";
+import { MAX_WALK_M, inHazard, isSafe } from "./safety";
+import type { FetchResult, RawRoute } from "./types";
 
 const TOTAL_MS = 12_000;
 const AI_MS = 5_500;
 const RECOMBINE_MS = 3_200;
+const RESERVE_MS = 300; // 응답을 만드는 시간
 
 export interface RouteDeps {
   api: RouteApi;
   choose: typeof chooseRoute;
   saved: (scenarioId: string | null) => FallbackRoute[]; // 길찾기 API 장애 때 쓰는 저장 경로
+  totalMs?: number;
 }
 
 const defaultDeps: RouteDeps = {
@@ -34,18 +36,21 @@ const defaultDeps: RouteDeps = {
   saved: (id) => getScenarios().find((s) => s.id === id)?.fallbackRoutes ?? [],
 };
 
-interface Candidate { nav: NavRoute; facts: Facts; startsInHazard: boolean; exactMin: number }
+interface Candidate { nav: NavRoute; facts: Facts; exactMin: number }
 
 export async function findRoute(
   req: RouteRequest, state: ScenarioState, deps: RouteDeps = defaultDeps,
 ): Promise<RouteResponse> {
   const started = Date.now();
-  const left = () => TOTAL_MS - (Date.now() - started);
+  const left = () => (deps.totalMs ?? TOTAL_MS) - (Date.now() - started);
+  const api = withDeadline(deps.api, left);
+  const timed = { ...deps, api };
   if (req.mode !== "WALK" && req.mode !== "CAR") throw new InputError("mode는 WALK 또는 CAR입니다");
   if (state.stageIndex < 0) throw new StateError("시나리오가 아직 시작되지 않았습니다");
   const at = parseLocation(req, state.presets);
 
   const from: LatLngTuple = [at.lat, at.lng];
+  const startsInHazard = inHazard(from, state.hazards);
   const { region, basePresetId } = await resolveRegion(req, state.presets);
   const place = officialPlace(judgeRegion(region, basePresetId, state), state);
   const official = place ? shelterOf(place, state) : null;
@@ -55,7 +60,7 @@ export async function findRoute(
   if (!official) codes.push("NO_OFFICIAL");
   else if (isFull(official, state.occupancies)) codes.push("OFFICIAL_FULL");
   else {
-    const found = await safeCandidates(deps, req.mode, from, official, state);
+    const found = await safeCandidates(timed, req.mode, from, official, state);
     cands = found.cands;
     if (!cands.length) codes.push(found.tooFar ? "WALK_TOO_FAR" : "OFFICIAL_UNREACHABLE");
   }
@@ -63,7 +68,7 @@ export async function findRoute(
   const isAlternative = !cands.length;
   if (isAlternative) {
     const shelters = alternativeShelters(from, req.mode, region, place, state);
-    const found = await Promise.all(shelters.map((s) => safeCandidates(deps, req.mode, from, s, state)));
+    const found = await Promise.all(shelters.map((s) => safeCandidates(timed, req.mode, from, s, state)));
     cands = found.flatMap((f) => f.cands);
   }
   cands.sort(byRule);
@@ -78,7 +83,7 @@ export async function findRoute(
     return {
       ...base, status: "NO_SAFE_ROUTE", destination: null, isAlternative: false,
       notices: notices(codes, official), route: null, others: [], reason: noticeText("NO_SAFE_ROUTE", null),
-      decidedBy: "RULE", startsInHazard: false,
+      decidedBy: "RULE", startsInHazard,
     };
   }
 
@@ -89,7 +94,7 @@ export async function findRoute(
     const joints = findJoints(cands.map((c) => ({ ...c.nav })));
     const wait = Math.min(AI_MS, left() - 500);
     const choice = wait > 500 ? await askAi(deps.choose, req, from, state, cands, joints, wait) : null;
-    const result = choice && (await applyChoice(choice, cands, joints, deps.api, from, state, left));
+    const result = choice && (await applyChoice(choice, cands, joints, api, from, state, left));
     if (result) {
       picked = result;
       decidedBy = "AI";
@@ -101,7 +106,7 @@ export async function findRoute(
     ...base, status: "OK", destination: picked.facts.shelter, isAlternative,
     notices: notices(codes, official), route: picked.nav,
     others: cands.filter((c) => c !== picked).slice(0, 2).map((c) => c.nav),
-    reason, decidedBy, startsInHazard: picked.startsInHazard,
+    reason, decidedBy, startsInHazard,
   };
 }
 
@@ -113,12 +118,14 @@ const byRule = (a: Candidate, b: Candidate) =>
 const notices = (codes: RouteNoticeCode[], official: Shelter | null) =>
   codes.map((code) => ({ code, text: noticeText(code, official) }));
 
-function evaluate(raw: RawRoute, mode: TravelMode, shelter: Shelter, state: ScenarioState): Candidate | null {
+function evaluate(
+  raw: RawRoute, mode: TravelMode, from: LatLngTuple, shelter: Shelter, state: ScenarioState,
+): Candidate | null {
   // 이미 무효가 된 문자의 통제는 반영하지 않는다.
   const controls = state.alerts
     .flatMap((a) => a.instructions)
     .flatMap((i) => (i.status === "ACTIVE" && i.roadControl ? [i.roadControl] : []));
-  const safe = isSafe(raw, mode, state.hazards, state.roadConditions, controls);
+  const safe = isSafe(raw, from, [shelter.lat, shelter.lng], mode, state.hazards, state.roadConditions, controls);
   if (!safe.ok) return null;
   const jam = mode === "CAR" ? congestion(raw, state.roadConditions) : { delaySec: 0, parts: [], congestedM: 0 };
   const exactMin = (raw.durationSec + jam.delaySec) / 60;
@@ -126,7 +133,6 @@ function evaluate(raw: RawRoute, mode: TravelMode, shelter: Shelter, state: Scen
   const distanceM = Math.round(raw.distanceM);
   return {
     exactMin,
-    startsInHazard: safe.startsInHazard,
     nav: {
       id: "", mode, placeId: shelter.id, distanceM, durationMin, polyline: raw.polyline, congested: jam.parts,
       hazardClearanceM: safe.clearanceM, recombined: false, source: raw.source,
@@ -138,25 +144,61 @@ function evaluate(raw: RawRoute, mode: TravelMode, shelter: Shelter, state: Scen
   };
 }
 
+/** 거의 같은 길은 먼저 도착하는 쪽만 남긴다. 안전 검사를 통과한 후보에만 쓴다. */
+function distinct(cands: Candidate[]): Candidate[] {
+  const out: Candidate[] = [];
+  for (const c of [...cands].sort(byRule)) {
+    if (!out.some((k) => sameRoute(k.nav.polyline, c.nav.polyline))) out.push(c);
+  }
+  return out;
+}
+
+/** 길찾기 API는 출발지와 목적지가 거의 같으면 경로를 주지 않는다. */
+function arrivedRoute(from: LatLngTuple, to: LatLngTuple): RawRoute {
+  const distanceM = distM(from, to);
+  return { polyline: [from, to], distanceM, durationSec: distanceM, roads: [], source: "FALLBACK" };
+}
+
+/** 남은 시간이 지나면 호출 실패로 처리해 전체 제한 시간을 지킨다. */
+function withDeadline(api: RouteApi, left: () => number): RouteApi {
+  const limit = async (call: () => Promise<FetchResult>): Promise<FetchResult> => {
+    const failed: FetchResult = { routes: [], tooFar: false, failed: true };
+    const ms = left() - RESERVE_MS;
+    if (ms <= 0) return failed;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([call(), new Promise<FetchResult>((r) => (timer = setTimeout(() => r(failed), ms)))]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return { car: (...a) => limit(() => api.car(...a)), walk: (...a) => limit(() => api.walk(...a)) };
+}
+
 async function safeCandidates(
   { api, saved }: RouteDeps, mode: TravelMode, from: LatLngTuple, shelter: Shelter, state: ScenarioState,
 ): Promise<{ cands: Candidate[]; tooFar: boolean }> {
   const to: LatLngTuple = [shelter.lat, shelter.lng];
+  const check = (rs: RawRoute[], known: Candidate[] = []) =>
+    distinct([...known, ...rs.flatMap((r) => evaluate(r, mode, from, shelter, state) ?? [])]);
+  // 위험 구역 안의 피난처로는 어떤 길도 안내하지 않으므로 호출하지 않는다.
+  if (inHazard(to, state.hazards)) return { cands: [], tooFar: false };
+  if (distM(from, to) <= ARRIVED_M) return { cands: check([arrivedRoute(from, to)]), tooFar: false };
   // 직선거리부터 한도를 넘으면 걸어서 갈 수 없으므로 호출하지 않는다.
   if (mode === "WALK" && distM(from, to) > MAX_WALK_M) return { cands: [], tooFar: true };
-  const check = (rs: RawRoute[]) => rs.flatMap((r) => evaluate(r, mode, shelter, state) ?? []);
 
   const first = await baseRoutes(api, mode, from, to);
   if (first.failed) {
     return { cands: check(fallbackRoutes(saved(state.scenarioId), state.presets, mode, from, shelter.id)), tooFar: false };
   }
   const tooFar =
-    first.tooFar || (mode === "WALK" && first.routes.length > 0 && first.routes.every((r) => r.distanceM > MAX_WALK_M));
+    mode === "WALK" &&
+    (first.routes.length ? first.routes.every((r) => r.distanceM > MAX_WALK_M) : first.tooFar);
   if (tooFar) return { cands: [], tooFar };
 
   let cands = check(first.routes);
   if (first.routes.length && cands.length < (mode === "CAR" ? 2 : 1)) {
-    cands = [...cands, ...check(await detourRoutes(api, mode, from, to, first.routes, state.hazards))];
+    cands = check(await detourRoutes(api, mode, from, to, first.routes, state.hazards), cands);
   }
   return { cands, tooFar: false };
 }
@@ -211,7 +253,7 @@ async function applyChoice(
   const res = mode === "CAR" ? await api.car(from, to, { via: joint.via }) : await api.walk(from, to, { via: joint.via });
   const made = res.routes
     .filter((r) => backtrackRatio(r.polyline) <= 0.1)
-    .flatMap((r) => evaluate(r, mode, shelter, state) ?? [])[0];
+    .flatMap((r) => evaluate(r, mode, from, shelter, state) ?? [])[0];
   if (!made || made.exactMin >= cands[0]!.exactMin) return null;
   made.nav.id = "C0";
   made.nav.recombined = true;

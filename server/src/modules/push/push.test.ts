@@ -60,3 +60,29 @@ test("등록 기기가 없으면 발송하지 않는다", async () => {
   const state = stateAt(1);
   assert.deepEqual(await sendAlertPush(state.alerts[0]!, state), { sent: 0, failed: 0, skipped: 0 });
 });
+
+test("등록 중에 발령된 문자도 놓치지 않는다 (위치 확인 전에는 확인 필요로 본다)", async () => {
+  const realFetch = globalThis.fetch;
+  process.env.KAKAO_REST_API_KEY = "test";
+  let answer = () => {};
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      answer = () => resolve(Response.json({ documents: [{ region_type: "B", region_2depth_name: "안동시", region_3depth_name: "도산면", region_4depth_name: "토계리" }] }));
+    });
+  try {
+    const pending = registerDevice(req({ usePreset: undefined, lat: 36.7, lng: 128.83 }));
+    const state = stateAt(1);
+    assert.equal(planPush(devices(), state.alerts[0]!, state).messages.length, 1);
+    answer();
+    assert.equal(await pending, 1);
+    assert.equal(devices().get("a")!.region.ri, "토계리");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("잘못된 요청이 겹쳐도 먼저 온 정상 등록은 남는다", async () => {
+  const good = registerDevice(req({ usePreset: undefined, lat: 36.7, lng: 128.83 }));
+  await assert.rejects(registerDevice(req({ usePreset: "없음" })));
+  assert.equal(await good, 1);
+});
