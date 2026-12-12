@@ -9,6 +9,7 @@ import 'package:sowhere/api/json.dart';
 import 'package:sowhere/state/app_store.dart';
 import 'package:sowhere/state/location.dart';
 import 'package:sowhere/state/prefs.dart';
+import 'package:sowhere/state/push.dart';
 
 Json readFixture(String name) => asJson(jsonDecode(File('test/fixtures/$name.json').readAsStringSync()));
 
@@ -21,6 +22,7 @@ class FakeApi implements SowhereApi {
   final routeRequests = <RouteRequest>[];
   final sosRequests = <SosCreateRequest>[];
   final chatRequests = <ChatRequest>[];
+  final deviceTokens = <String>[];
 
   /// 다음 SOS 생성 몇 번을 네트워크 오류로 실패시켜요.
   int failSosCreates = 0;
@@ -57,7 +59,10 @@ class FakeApi implements SowhereApi {
   }
 
   @override
-  Future<void> registerDevice(DeviceRegisterRequest req) async => calls.add('devices');
+  Future<void> registerDevice(DeviceRegisterRequest req) async {
+    calls.add('devices');
+    deviceTokens.add(req.token);
+  }
 
   @override
   Future<JudgeResponse> judge(LocationInput location) async {
@@ -121,13 +126,34 @@ class FakeLocation implements LocationService {
   Future<GpsFix?> current() async => fix;
 }
 
-Future<AppStore> makeStore(FakeApi api, {Map<String, Object> prefs = const {}, FakeLocation? location}) async {
+class FakePush implements PushService {
+  FakePush(this.token);
+  String? token;
+  int enabled = 0;
+  final refreshed = StreamController<String>.broadcast();
+  final taps = StreamController<String>.broadcast();
+
+  @override
+  Future<String?> enable() async {
+    enabled++;
+    return token;
+  }
+
+  @override
+  Stream<String> get tokens => refreshed.stream;
+
+  @override
+  Stream<String> get opened => taps.stream;
+}
+
+Future<AppStore> makeStore(FakeApi api, {Map<String, Object> prefs = const {}, FakeLocation? location, FakePush? push}) async {
   SharedPreferences.setMockInitialValues(prefs);
   return AppStore(
     api: api,
     prefs: await Prefs.load(),
     locationService: location ?? FakeLocation(),
     platform: 'ios',
+    push: push,
     mapBackend: MapBackend.vector,
     judgeDebounce: Duration.zero,
     sosPollEvery: const Duration(milliseconds: 20),

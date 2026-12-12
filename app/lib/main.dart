@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import 'router.dart';
 import 'state/app_store.dart';
 import 'state/location.dart';
 import 'state/prefs.dart';
+import 'state/push.dart';
 import 'theme/app_theme.dart';
 import 'widgets/alert_banner.dart';
 
@@ -18,6 +21,7 @@ Future<void> main() async {
     api: HttpApi(baseUrl: Config.baseUrl),
     prefs: await Prefs.load(),
     locationService: DeviceLocationService(),
+    push: await FirebasePush.create(),
     platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
     mapBackend: Config.forceVectorMap ? MapBackend.vector : MapBackend.kakao,
   );
@@ -37,9 +41,24 @@ class SowhereApp extends StatefulWidget {
 
 class _SowhereAppState extends State<SowhereApp> {
   late final GoRouter _router = buildRouter(widget.store);
+  StreamSubscription<String>? _openedSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _openedSub = widget.store.push?.opened.listen(_openAlert, onError: (_) {});
+  }
+
+  /// 알림을 누르면 그 문자로 가요. 뒤로 가면 홈이에요.
+  void _openAlert(String id) {
+    if (!widget.store.onboarded) return;
+    widget.store.dismissBanner();
+    _router.go('/home/alert/${Uri.encodeComponent(id)}');
+  }
 
   @override
   void dispose() {
+    _openedSub?.cancel();
     _router.dispose();
     super.dispose();
   }
