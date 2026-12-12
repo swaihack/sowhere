@@ -78,7 +78,7 @@ function draw() {
     if (bad) { document.getElementById('err').textContent = bad; return; }
     c.done = true; keep(); at++; draw(); scrollTo(0, 0); };
 }
-const finish = () => `<h1>${result().length}건을 검수했습니다</h1><p>아래 결과를 복사해 채팅에 붙여 넣어 주세요.</p><textarea readonly id="out">${esc(JSON.stringify(result()))}</textarea><p class="err" id="err" role="status"></p><nav><button class="main" id="copy">결과 복사</button><button id="file">파일로 받기</button><button id="back">이어서 하기</button></nav>`;
+const finish = () => `<h1>${result().length}건을 검수했습니다</h1><p><b>파일로 받기</b>를 누르고 answers.json을 BE-B에게 보내 주세요. 파일이 안 되면 결과를 복사해서 보내도 됩니다.</p><textarea readonly id="out">${esc(JSON.stringify(result()))}</textarea><p class="err" id="err" role="status"></p><nav><button class="main" id="file">파일로 받기</button><button id="copy">결과 복사</button><button id="back">이어서 하기</button></nav>`;
 function bindFinish() {
   const out = document.getElementById('out'), say = t => document.getElementById('err').textContent = t;
   document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(out.value); say('복사했습니다.'); } catch { out.select(); say(document.execCommand('copy') ? '복사했습니다.' : '글자가 선택됐습니다. ⌘C를 눌러 주세요.'); } };
